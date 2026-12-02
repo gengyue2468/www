@@ -75,6 +75,20 @@
     </footer>
 
     <site-toast></site-toast>
+    <script>
+      document.addEventListener("click", event => {
+        const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        if (!link) return;
+        let url;
+        try { url = new URL(link.href, document.baseURI); } catch { return; }
+        const canonical = document.querySelector('link[rel="canonical"]');
+        const siteOrigin = canonical ? new URL(canonical.href, document.baseURI).origin : location.origin;
+        if (!["http:", "https:"].includes(url.protocol) || url.origin === location.origin || url.origin === siteOrigin) return;
+        link.target = "_blank";
+        link.relList.remove("opener");
+        link.relList.add("noopener", "noreferrer");
+      }, true);
+    </script>
 
     {{scripts}}
   </body>

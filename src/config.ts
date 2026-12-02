@@ -155,6 +155,7 @@ const config: Config = {
         { name: "Friends", path: "/friends", show: true, group: "Elsewhere" },
         { name: "Guestbook", path: "/guestbook", show: true, group: "Elsewhere" },
         { name: "Status", path: "/status", show: true, group: "Elsewhere" },
+        { name: "Smokeping", path: "https://smokeping.uk", show: true, group: "Elsewhere" },
         { name: "VPS", path: "/vps", show: true, group: "Elsewhere" },
       ],
     },
