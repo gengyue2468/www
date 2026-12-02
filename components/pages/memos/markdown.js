@@ -5,8 +5,16 @@ import { formatDateTime } from "../../ui/time.js";
 const markdown = new MarkdownIt({ html: false, breaks: true, linkify: true });
 const linkOpen = markdown.renderer.rules.link_open;
 markdown.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
-  tokens[index].attrSet("target", "_blank");
-  tokens[index].attrSet("rel", "noopener noreferrer");
+  const href = tokens[index].attrGet("href");
+  try {
+    const url = new URL(href, document.baseURI);
+    const canonical = document.querySelector('link[rel="canonical"]');
+    const siteOrigin = canonical ? new URL(canonical.href, document.baseURI).origin : location.origin;
+    if (["http:", "https:"].includes(url.protocol) && url.origin !== location.origin && url.origin !== siteOrigin) {
+      tokens[index].attrSet("target", "_blank");
+      tokens[index].attrSet("rel", "noopener noreferrer");
+    }
+  } catch { /* Keep malformed links unchanged. */ }
   return linkOpen
     ? linkOpen(tokens, index, options, env, renderer)
     : renderer.renderToken(tokens, index, options);

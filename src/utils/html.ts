@@ -85,6 +85,25 @@ const URL_ATTRIBUTES = new Set([
 
 const REMOVED_ATTRIBUTES = new Set(["srcdoc", "srcset", "imagesrcset"]);
 
+export function externalLinksNewTab(html: string, siteUrl: string): string {
+  const siteOrigin = new URL(siteUrl).origin;
+  return new HTMLRewriter().on("a[href]", {
+    element(element) {
+      const href = element.getAttribute("href");
+      if (!href) return;
+      let url: URL;
+      try { url = new URL(href, siteOrigin); } catch { return; }
+      if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin === siteOrigin) return;
+      element.setAttribute("target", "_blank");
+      const rel = new Set((element.getAttribute("rel") || "").split(/\s+/).filter(Boolean).map(value => value.toLowerCase()));
+      rel.delete("opener");
+      rel.add("noopener");
+      rel.add("noreferrer");
+      element.setAttribute("rel", [...rel].join(" "));
+    },
+  }).transform(html);
+}
+
 function isSafeUrl(value: string): boolean {
   const normalized = value
     .replace(/[\u0000-\u0020\u007f-\u009f]/g, "")

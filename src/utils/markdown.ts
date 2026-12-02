@@ -879,11 +879,6 @@ function normalizeFrontMatter(data: Record<string, unknown>, filePath: string): 
 }
 
 function addLinkOptimization(html: string): string {
-  html = html.replace(
-    /<a\s+(?![^>]*\brel=)(?![^>]*\btarget=)href="(https?:\/\/[^"]+)">/gi,
-    '<a rel="noopener noreferrer" target="_blank" href="$1">'
-  );
-
   if (config.cdn) {
     html = html.replace(
       /(<img\s+[^>]*src=")(\/static\/|\/images\/|\/img\/|\/assets\/)([^"]+")/gi,

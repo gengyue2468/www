@@ -5,6 +5,7 @@ import { cleanBaseUrl } from "./url.js";
 import type { BuildHooks } from "../extensions/plugin.js";
 import type { RenderedContent } from "../types.js";
 import config from "../config.js";
+import { externalLinksNewTab } from "./html.js";
 
 export type JsonLdInput = Omit<JsonLdOptions, "siteName" | "authorName" | "siteUrl">;
 
@@ -128,7 +129,7 @@ export function renderPage(
     headLinks,
   };
 
-  return renderTemplate(baseLayout, baseData);
+  return externalLinksNewTab(renderTemplate(baseLayout, baseData), config.site.url);
 }
 
 type HookType = "page" | "post";
