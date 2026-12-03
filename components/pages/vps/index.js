@@ -25,6 +25,7 @@ import {
 } from "./format.js";
 import { applyMapTransform, createMap, mapPoint, resetMapTransform, updateMap, zoomMap } from "./map.js";
 import { createNode, syncItems, updateNode } from "./node-view.js";
+import { applyPatch } from "./stream-state.js";
 
 (() => {
   const tagName = "vps-page";
@@ -78,8 +79,12 @@ import { createNode, syncItems, updateNode } from "./node-view.js";
       this.setupChoices("filter", filterChoices);
       this.retry.addEventListener("click", () => this.connectStream(), { signal: this.controller.signal });
       window.addEventListener("pagehide", () => this.closeStream(), { signal: this.controller.signal });
-      window.addEventListener("pageshow", () => { if (!this.streamSource) this.connectStream(); }, { signal: this.controller.signal });
-      this.ageTimer = setInterval(() => { if (this.snapshot) this.applySnapshot(this.snapshot); }, 30000);
+      window.addEventListener("pageshow", () => { if (!document.hidden && !this.streamSource && !this.fallbackController) this.connectStream(); }, { signal: this.controller.signal });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this.closeStream();
+        else if (!this.streamSource && !this.fallbackController) this.connectStream();
+      }, { signal: this.controller.signal });
+      this.ageTimer = setInterval(() => { if (!document.hidden && this.snapshot) this.applySnapshot(this.snapshot); }, 30000);
       this.connectStream();
     }
 
@@ -200,7 +205,7 @@ import { createNode, syncItems, updateNode } from "./node-view.js";
 
     connectStream() {
       this.closeStream();
-      if (!this.controller || !this.isConnected) return;
+      if (!this.controller || !this.isConnected || document.hidden) return;
       this.setConnection(this.snapshot ? "Reconnecting…" : "Connecting…");
       if (typeof EventSource !== "function") { void this.loadSnapshot(); return; }
       const source = new EventSource(`${API}/events`);
@@ -209,12 +214,28 @@ import { createNode, syncItems, updateNode } from "./node-view.js";
         if (this.streamSource !== source) return;
         try {
           const data = JSON.parse(event.data);
+          if (!Number.isSafeInteger(data.version) || data.version < 0) throw new Error("Invalid snapshot version");
           this.applySnapshot(data);
           this.snapshot = data;
           this.setConnection("Live");
         } catch (error) {
           this.setConnection("Invalid snapshot. Keeping previous data.", true);
           notifyError("Invalid server snapshot.", error);
+          this.closeStream();
+          this.reconnectTimer = setTimeout(() => this.connectStream(), 3000);
+        }
+      });
+      source.addEventListener("patch", event => {
+        if (this.streamSource !== source) return;
+        try {
+          const { state, changed } = applyPatch(this.snapshot, JSON.parse(event.data));
+          this.applySnapshot(state, changed);
+          this.snapshot = state;
+          this.setConnection("Live");
+        } catch {
+          this.setConnection("Resynchronizing. Showing last snapshot.");
+          this.closeStream();
+          this.reconnectTimer = setTimeout(() => this.connectStream(), 3000);
         }
       });
       source.addEventListener("unavailable", event => {
@@ -258,7 +279,7 @@ import { createNode, syncItems, updateNode } from "./node-view.js";
       }
     }
 
-    applySnapshot(data) {
+    applySnapshot(data, changed = null) {
       if (!data || !Array.isArray(data.nodes) || !Number.isFinite(timestamp(data.generatedAt))) throw new Error("Invalid snapshot");
       const nodes = data.nodes.filter(node => node && typeof node.id === "string")
         .sort((a, b) => {
@@ -308,7 +329,9 @@ import { createNode, syncItems, updateNode } from "./node-view.js";
         this.fleet.hidden = false;
         this.fleetMarquee?.schedule();
       }
-      syncItems(this.list, this.nodeViews, nodes, node => node.id, createNode, updateNode);
+      syncItems(this.list, this.nodeViews, nodes, node => node.id, createNode, (view, node) => {
+        if (!changed || changed.has(node.id)) updateNode(view, node);
+      });
       let visible = 0;
       const countries = new Set();
       for (const node of nodes) {

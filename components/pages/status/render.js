@@ -1,8 +1,12 @@
 import { el as element } from "../../ui/dom.js";
 import { createMarquee } from "../../ui/marquee.js";
 import { formatDateTimeSeconds, formatShortDateTime } from "../../ui/time.js";
+import MarkdownIt from "markdown-it";
 
 export { formatShortDateTime };
+
+// Incident content comes from the API; never interpret embedded HTML as markup.
+const incidentMarkdown = new MarkdownIt({ html: false, breaks: true, linkify: true });
 
 const percentFormatter = new Intl.NumberFormat("en", {
   style: "percent",
@@ -55,7 +59,15 @@ export function renderIncident(item) {
   heading.append(title.root);
   if (typeof item.style === "string" && item.style.trim()) heading.append(element("span", "status-incident-style", item.style));
   article.append(heading);
-  if (typeof item.content === "string" && item.content.trim()) article.append(element("p", "status-incident-content", item.content));
+  if (typeof item.content === "string" && item.content.trim()) {
+    const content = element("div", "status-incident-content");
+    content.innerHTML = incidentMarkdown.render(item.content);
+    for (const image of content.querySelectorAll("img")) {
+      image.loading = "lazy";
+      image.decoding = "async";
+    }
+    article.append(content);
+  }
   const meta = element("div", "status-incident-meta");
   for (const [label, value] of [["Created", item.createdDate], ["Updated", item.lastUpdatedDate]]) {
     if (typeof value !== "string" || !value.trim()) continue;
