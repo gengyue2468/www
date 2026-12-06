@@ -4,10 +4,20 @@ import { fileURLToPath } from "url";
 import { execFileSync } from "node:child_process";
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const release = process.env.BUILD_RELEASE || process.env.GITHUB_SHA || (() => {
-  try { return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { cwd: rootDir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
-  catch { return ""; }
-})();
+const release =
+  process.env.BUILD_RELEASE ||
+  process.env.GITHUB_SHA ||
+  (() => {
+    try {
+      return execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
+        cwd: rootDir,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    } catch {
+      return "";
+    }
+  })();
 
 const config: Config = {
   rootDir,
@@ -36,9 +46,11 @@ const config: Config = {
     "/colophon": "colophon.md",
     "/guestbook": "guestbook.md",
     "/friends": "friends.md",
+    "/dev": "dev.md",
     "/memos": "memos.md",
     "/status": "status.md",
     "/track": "track.md",
+    "/smokeping": "smokeping.md",
     "/vps": "vps.md",
   },
 
@@ -57,7 +69,7 @@ const config: Config = {
     },
     {
       name: "logbook",
-      description: "随手记下的折腾过程，免得下次再踩一遍。",
+      description: "随手记下的折腾过程。",
       srcDir: join(rootDir, "content", "logbook"),
       urlPrefix: "logbook",
       tags: true,
@@ -149,13 +161,29 @@ const config: Config = {
       show: true,
       children: [
         { name: "Logbook", path: "/logbook", show: true, group: "Navigation" },
+        { name: "Dev", path: "/dev", show: true, group: "Navigation" },
         { name: "Memos", path: "/memos", show: true, group: "Navigation" },
         { name: "Track", path: "/track", show: true, group: "Navigation" },
-        { name: "Colophon", path: "/colophon", show: true, group: "Navigation" },
+        {
+          name: "Colophon",
+          path: "/colophon",
+          show: true,
+          group: "Navigation",
+        },
         { name: "Friends", path: "/friends", show: true, group: "Elsewhere" },
-        { name: "Guestbook", path: "/guestbook", show: true, group: "Elsewhere" },
+        {
+          name: "Guestbook",
+          path: "/guestbook",
+          show: true,
+          group: "Elsewhere",
+        },
         { name: "Status", path: "/status", show: true, group: "Elsewhere" },
-        { name: "Smokeping", path: "https://smokeping.uk", show: true, group: "Elsewhere" },
+        {
+          name: "Smokeping",
+          path: "/smokeping",
+          show: true,
+          group: "Elsewhere",
+        },
         { name: "VPS", path: "/vps", show: true, group: "Elsewhere" },
       ],
     },

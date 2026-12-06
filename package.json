@@ -31,7 +31,8 @@
     "markdown-it-texmath": "1.0.0",
     "sitemap": "^9.0.0",
     "svgo": "4.1.0",
-    "terser": "5.51.2"
+    "terser": "5.51.2",
+    "uplot": "^1.6.32"
   },
   "devDependencies": {
     "@types/html-minifier-terser": "7.0.2",

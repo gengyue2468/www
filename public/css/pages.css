@@ -667,3 +667,150 @@ track-page {
     font-size: 0.8rem;
   }
 }
+
+/* ==========================================================================
+   Smokeping (<smokeping-page>)
+   ========================================================================== */
+smokeping-page {
+  overflow-wrap: anywhere;
+}
+.smokeping-intro {
+  margin: 0 0 1.4rem;
+}
+.smokeping-message {
+  margin: 1.4rem 0;
+  font-style: italic;
+  opacity: 0.6;
+}
+.smokeping-message[hidden],
+.smokeping-updated[hidden],
+.smokeping-retry[hidden],
+.smokeping-stats[hidden],
+.smokeping-probes[hidden] {
+  display: none;
+}
+.smokeping-section {
+  margin-top: 2.4rem;
+  padding: 0;
+}
+.smokeping-chart-title {
+  margin-bottom: 0.7rem;
+}
+.smokeping-chart-probe {
+  opacity: 0.6;
+}
+.smokeping-chart {
+  width: 100%;
+  min-height: 190px;
+}
+.smokeping-chart .uplot,
+.smokeping-chart .uplot * {
+  box-sizing: border-box;
+}
+.smokeping-chart .u-wrap {
+  position: relative;
+  user-select: none;
+}
+.smokeping-chart .u-over,
+.smokeping-chart .u-under {
+  position: absolute;
+}
+.smokeping-chart .u-under {
+  overflow: hidden;
+}
+.smokeping-chart .uplot canvas {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.smokeping-chart .u-cursor-x,
+.smokeping-chart .u-cursor-y {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.smokeping-chart .u-hz .u-cursor-x {
+  height: 100%;
+  border-right: 1px dashed var(--border);
+}
+.smokeping-chart .u-hz .u-cursor-y {
+  width: 100%;
+  border-bottom: 1px dashed var(--border);
+}
+.smokeping-chart .u-cursor-pt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+.smokeping-chart .u-off {
+  display: none;
+}
+.smokeping-updated {
+  margin-top: 2.2rem;
+  font-style: italic;
+  opacity: 0.6;
+}
+.smokeping-retry {
+  margin-top: 0.5rem;
+}
+.smokeping-aside-heading {
+  margin: 0 0 0.5rem;
+  font: inherit;
+  font-style: italic;
+  opacity: 0.6;
+}
+.smokeping-stats dl {
+  margin: 0;
+}
+.smokeping-stats dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.smokeping-stats dl > div + div {
+  margin-top: 0.3rem;
+}
+.smokeping-stats dt {
+  font-style: italic;
+  opacity: 0.6;
+}
+.smokeping-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.smokeping-probes {
+  margin-top: 1.5rem;
+}
+.smokeping-probe-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: inherit;
+  line-height: var(--line-height-sidenote);
+}
+.smokeping-probe-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-top: 0;
+}
+.smokeping-probe-item + .smokeping-probe-item {
+  margin-top: 0.2rem;
+}
+.smokeping-probe-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+.smokeping-external {
+  margin: 1.5rem 0 0;
+  font: inherit;
+  font-style: italic;
+}
