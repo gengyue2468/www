@@ -1,3 +1,4 @@
+import "../../content/content-tabs.js";
 import { MarqueeController, createMarquee } from "../../ui/marquee.js";
 import { el as element } from "../../ui/dom.js";
 import {
@@ -40,13 +41,34 @@ export function syncItems(parent, cache, items, keyOf, create, update) {
   }
 }
 
-function disclosure(parent, label) {
-  const details = element("details", "vps-details");
-  details.append(element("summary", "", label));
-  const content = element("div", "vps-details-content");
-  details.append(content);
-  parent.append(details);
-  return content;
+let nodeSequence = 0;
+
+function contentTab(tabList, panelsRoot, idPrefix, index, label, selected) {
+  const id = `${idPrefix}-${index}`;
+  const button = element("button", "tab-button", label);
+  button.type = "button";
+  button.id = id;
+  button.setAttribute("role", "tab");
+  button.setAttribute("aria-selected", String(selected));
+  button.setAttribute("aria-controls", `${id}-content`);
+  button.tabIndex = selected ? 0 : -1;
+
+  const panel = element("div", "tab-content");
+  panel.id = `${id}-content`;
+  panel.setAttribute("role", "tabpanel");
+  panel.setAttribute("aria-labelledby", id);
+  panel.hidden = !selected;
+
+  tabList.append(button);
+  panelsRoot.append(panel);
+  return { button, panel };
+}
+
+function setSectionAvailable(section, available, fallback) {
+  section.button.hidden = !available;
+  if (!available && section.button.getAttribute("aria-selected") === "true" && fallback) {
+    fallback.button.click();
+  }
 }
 
 function table(parent, headings, label) {
@@ -91,46 +113,68 @@ function metricRow(label) {
 }
 
 export function createNode() {
+  const idPrefix = `vps-node-${++nodeSequence}`;
   const root = element("article", "vps-node");
+  const header = element("header", "vps-node-header");
   const heading = element("div", "vps-node-heading");
   const name = element("h2");
   const nameText = createMarquee();
   name.append(nameText.root);
   const state = element("span", "vps-state");
   heading.append(name, state);
+  const sub = element("div", "vps-node-sub");
   const hardware = element("p", "vps-hardware");
   const hardwareText = createMarquee();
   hardware.append(hardwareText.root);
-  const resources = element("dl", "vps-resources");
+  const updatedContainer = element("time", "vps-node-updated");
+  const updatedText = createMarquee();
+  updatedContainer.append(updatedText.root);
+  sub.append(hardware, updatedContainer);
+  header.append(heading, sub);
+
+  const metrics = element("dl", "vps-metrics");
   const values = ["CPU", "Memory", "Disk"].map(label => {
-    const group = element("div");
+    const group = element("div", "vps-metric");
     const value = element("dd");
     const content = createMarquee();
     content.source.textContent = "—";
     value.append(content.root);
     group.append(element("dt", "", label), value);
-    resources.append(group);
+    metrics.append(group);
     return content.source;
   });
-  const traffic = element("div", "vps-traffic");
-  const networkGroup = element("span", "vps-network-group");
-  const networkText = createMarquee();
-  const rx = element("span");
-  const tx = element("span");
-  networkText.source.append(rx, document.createTextNode(" "), tx);
-  networkGroup.append(element("span", "vps-network-label", "Network"), networkText.root);
-  const meta = element("div", "vps-node-meta");
-  const running = element("span", "vps-uptime-group");
-  const uptimeText = createMarquee();
-  running.append(element("span", "vps-uptime-label", "Uptime"), uptimeText.root);
-  const updatedContainer = element("time");
-  const updatedText = createMarquee();
-  updatedContainer.append(updatedText.root);
-  traffic.append(networkGroup, running);
-  meta.append(updatedContainer);
-  root.append(heading, hardware, resources, traffic);
 
-  const system = disclosure(root, "System");
+  const networkMetric = element("div", "vps-metric vps-metric--wide");
+  const networkValue = element("dd");
+  const networkText = createMarquee();
+  const rx = element("span", "vps-net-rx");
+  const tx = element("span", "vps-net-tx");
+  networkText.source.append(rx, document.createTextNode("  "), tx);
+  networkValue.append(networkText.root);
+  networkMetric.append(element("dt", "", "Network"), networkValue);
+
+  const uptimeMetric = element("div", "vps-metric");
+  const uptimeValueWrap = element("dd");
+  const uptimeText = createMarquee();
+  uptimeValueWrap.append(uptimeText.root);
+  uptimeMetric.append(element("dt", "", "Uptime"), uptimeValueWrap);
+
+  metrics.append(networkMetric, uptimeMetric);
+
+  const tabsHost = element("content-tabs", "tabs vps-tabs");
+  const tabList = element("div", "tab-list");
+  tabList.setAttribute("role", "tablist");
+  tabList.setAttribute("aria-label", "Server details");
+  const panels = element("div", "tab-panels");
+  tabsHost.append(tabList, panels);
+  root.append(header, metrics, tabsHost);
+
+  const marquee = new MarqueeController(root, root, { preserveUpdates: true });
+  tabList.addEventListener("click", () => marquee.schedule());
+  tabList.addEventListener("keydown", () => marquee.schedule());
+
+  const systemSection = contentTab(tabList, panels, idPrefix, 0, "System", true);
+  const system = systemSection.panel;
   const systemList = element("dl", "vps-system");
   const fields = {};
   for (const label of ["OS", "Kernel", "CPU", "Cores / threads", "Load average", "Agent"]) {
@@ -151,7 +195,8 @@ export function createNode() {
   thermal.append(temperatures);
   system.append(thermal);
 
-  const processor = disclosure(root, "CPU");
+  const processorSection = contentTab(tabList, panels, idPrefix, 1, "CPU", false);
+  const processor = processorSection.panel;
   const breakdown = element("dl", "vps-cpu-breakdown");
   const breakdownViews = new Map(cpuFields.map(([key, label]) => {
     const row = metricRow(label);
@@ -165,7 +210,8 @@ export function createNode() {
   perCpu.append(coreList);
   processor.append(perCpu);
 
-  const storage = disclosure(root, "Storage");
+  const storageSection = contentTab(tabList, panels, idPrefix, 2, "Storage", false);
+  const storage = storageSection.panel;
   const filesystemGroup = element("div", "vps-extra");
   const filesystemRows = table(filesystemGroup, ["Filesystem", "Used", "Total", "Usage"], "Filesystems");
   storage.append(filesystemGroup);
@@ -180,24 +226,26 @@ export function createNode() {
   ioGroup.append(ioList);
   storage.append(ioGroup);
 
-  const network = disclosure(root, "Interfaces");
+  const networkSection = contentTab(tabList, panels, idPrefix, 3, "Interfaces", false);
+  const network = networkSection.panel;
   const networkTimeContainer = element("time", "vps-sample-time");
   const networkTimeText = createMarquee();
   networkTimeContainer.append(networkTimeText.root);
   network.append(networkTimeContainer);
   const interfaces = table(network, ["Interface", "Receive", "Send", "Received total", "Sent total"], "Network interfaces");
-  const probes = disclosure(root, "Probes");
+
+  const probesSection = contentTab(tabList, panels, idPrefix, 4, "Probes", false);
+  const probes = probesSection.panel;
   const monitorRows = table(probes, ["Target", "Now", "1h avg", "1h min–max", "1h loss"], "Network probes");
   const emptyProbes = element("p", "vps-table-note", "No probes.");
   probes.append(emptyProbes);
-  root.append(meta);
 
   return {
-    root, name: nameText.source, state, hardware: hardwareText.source, values, rx, tx, running,
+    root, name: nameText.source, state, hardware: hardwareText.source, values, rx, tx,
     uptimeValue: uptimeText.source, updated: updatedText.source, updatedContainer, fields,
-    swap, thermal, temperatures, temperatureViews: new Map(), processor, breakdown, breakdownViews,
-    perCpu, coreList, coreViews: new Map(), storage, filesystemGroup, filesystemRows, filesystemViews: new Map(), ioGroup, ioViews,
-    marquee: new MarqueeController(root, root, { preserveUpdates: true }),
+    swap, thermal, temperatures, temperatureViews: new Map(), systemSection, processorSection, breakdown, breakdownViews,
+    perCpu, coreList, coreViews: new Map(), storageSection, filesystemGroup, filesystemRows, filesystemViews: new Map(), ioGroup, ioViews,
+    marquee,
     networkTime: networkTimeText.source, networkTimeContainer, interfaces, interfaceViews: new Map(), monitorRows, monitorViews: new Map(), emptyProbes,
   };
 }
@@ -245,7 +293,7 @@ export function updateNode(view, node) {
   }
   const cores = Array.isArray(node.cpuCorePercents) ? node.cpuCorePercents.map((value, index) => ({ index, value })) : [];
   view.perCpu.hidden = !cores.some(core => finite(core.value));
-  view.processor.parentElement.hidden = !hasBreakdown && view.perCpu.hidden;
+  setSectionAvailable(view.processorSection, hasBreakdown || !view.perCpu.hidden, view.systemSection);
   syncItems(view.coreList, view.coreViews, cores, item => item.index, item => metricRow(`CPU ${item.index}`), (row, item) => {
     write(row.value, percent(item.value));
   });
@@ -267,7 +315,7 @@ export function updateNode(view, node) {
   const io = node.diskIo || {};
   view.ioGroup.hidden = !ioFields.some(([key]) => finite(io[key]));
   for (const [key, , format] of ioFields) write(view.ioViews.get(key).value, format(io[key]));
-  view.storage.parentElement.hidden = view.filesystemGroup.hidden && view.ioGroup.hidden;
+  setSectionAvailable(view.storageSection, !view.filesystemGroup.hidden || !view.ioGroup.hidden, view.systemSection);
 
   timeLabel(view.networkTime, node.network?.sampledAt, stale(node.network?.sampledAt) ? "Older network sample: " : "Network sample: ");
   const interfaces = node.network?.interfaces && typeof node.network.interfaces === "object" ? Object.entries(node.network.interfaces) : [];

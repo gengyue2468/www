@@ -46,12 +46,14 @@
         const target = event.target;
         if (!(target instanceof HTMLButtonElement) || !tabs.includes(target)) return;
 
-        const index = tabs.indexOf(target);
+        const visible = tabs.filter(tab => !tab.hidden);
+        const index = visible.indexOf(target);
+        if (index === -1) return;
         let next = null;
-        if (event.key === "ArrowRight" || event.key === "ArrowDown") next = tabs[(index + 1) % tabs.length];
-        else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = tabs[(index - 1 + tabs.length) % tabs.length];
-        else if (event.key === "Home") next = tabs[0];
-        else if (event.key === "End") next = tabs[tabs.length - 1];
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") next = visible[(index + 1) % visible.length];
+        else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = visible[(index - 1 + visible.length) % visible.length];
+        else if (event.key === "Home") next = visible[0];
+        else if (event.key === "End") next = visible[visible.length - 1];
 
         if (next) {
           event.preventDefault();

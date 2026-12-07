@@ -30,6 +30,7 @@ import { statusPlugin } from "./extensions/status.js";
 import { vpsPlugin } from "./extensions/vps.js";
 import { trackPlugin } from "./extensions/track.js";
 import { smokepingPlugin } from "./extensions/smokeping.js";
+import { devPlugin } from "./extensions/dev.js";
 import { AppError, ErrorCode, errorReporter, isENOENT } from "./utils/errors.js";
 import { cleanBaseUrl } from "./utils/url.js";
 import { auditDist, type HtmlAuditIssueKind } from "./utils/html-audit.js";
@@ -66,6 +67,7 @@ registerPlugin(statusPlugin);
 registerPlugin(vpsPlugin);
 registerPlugin(trackPlugin);
 registerPlugin(smokepingPlugin);
+registerPlugin(devPlugin);
 
 class PerformanceTimer {
   private times = new Map<string, number>();

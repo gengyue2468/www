@@ -378,9 +378,7 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .vps-map-marker { fill: currentColor; stroke: var(--bg); stroke-width: 0.8; }
 
 .vps-overview,
-.vps-node-heading,
-.vps-traffic,
-.vps-node-meta {
+.vps-node-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -400,9 +398,9 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 }
 .vps-connection,
 .vps-state,
-.vps-node-meta,
+.vps-node-updated,
 .vps-updated { font-style: italic; }
-.vps-node { margin: 2.8rem 0 0; padding: 0; overflow-wrap: anywhere; }
+.vps-node { margin: 2.6rem 0 0; padding: 0; overflow-wrap: anywhere; }
 .vps-node:first-child { margin-top: 1.8rem; }
 .vps-node-heading { flex-wrap: nowrap; }
 .vps-node-heading h2 { flex: 1 1 0; min-width: 0; margin: 0; font: inherit; font-weight: 600; }
@@ -420,40 +418,98 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .vps-node-heading .vps-state { flex: none; }
 .vps-state { white-space: nowrap; }
 .vps-node[data-state="down"] .vps-state { text-decoration: underline; text-underline-offset: 0.2em; }
-.vps-hardware { margin: 0; overflow-wrap: anywhere; }
+.vps-node-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+  margin-top: 0.15rem;
+  font-size: var(--font-size-aside);
+  line-height: var(--line-height-sidenote);
+}
+.vps-hardware {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.vps-node-updated {
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  opacity: 0.55;
+}
 
-.vps-resources { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25em 1em; margin: 0.8rem 0 0.4rem; font-size: inherit; }
-.vps-resources > div { display: flex; align-items: baseline; gap: 0.5em; min-width: 0; max-width: 100%; }
-.vps-resources dt { flex-shrink: 0; white-space: nowrap; opacity: 0.6; }
-.vps-resources dd { min-width: 0; margin: 0; font: inherit; }
-.vps-resources dd,
-.vps-traffic,
+.vps-metrics {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 0.55fr) minmax(0, 1.3fr) minmax(0, 1.2fr);
+  gap: 0.8rem 1.4rem;
+  margin: 0.9rem 0 0;
+  font-size: inherit;
+}
+.vps-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.vps-metric--wide {
+  grid-column: span 2;
+}
+.vps-metric dt {
+  margin: 0;
+  font-size: var(--font-size-aside);
+  font-style: italic;
+  line-height: var(--line-height-sidenote);
+  opacity: 0.6;
+}
+.vps-metric dd {
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+  line-height: 1.45;
+}
+.vps-metric dd,
 .vps-table,
 .vps-system,
 .vps-core-usage,
 .vps-cpu-breakdown,
-.vps-io-metrics { font-variant-numeric: tabular-nums; }
-.vps-traffic { margin-top: 0.5rem; }
-.vps-network-group,
-.vps-uptime-group { display: inline-flex; align-items: baseline; gap: 0.5em; min-width: 0; max-width: 100%; }
-.vps-network-group { flex: 1 1 15em; }
-.vps-uptime-group { flex: 0 1 auto; }
-.vps-network-group > .ui-marquee,
-.vps-uptime-group > .ui-marquee { flex: 0 1 auto; min-width: 0; }
-.vps-network-label,
-.vps-uptime-label { white-space: nowrap; flex-shrink: 0; opacity: 0.6; }
-.vps-node-meta { margin-top: 0.8rem; justify-content: flex-start; font-size: inherit; line-height: var(--line-height-sidenote); }
-.vps-node-meta > span { font-style: normal; }
-.vps-node-meta > time { min-width: 0; max-width: 100%; opacity: 0.6; }
-.vps-node[data-stale] .vps-resources { opacity: 0.6; }
+.vps-io-metrics {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "lnum" 1, "tnum" 1;
+}
+.vps-net-rx {
+  display: inline-block;
+  min-width: 8ch;
+}
+.vps-node[data-stale] .vps-metrics { opacity: 0.6; }
 
-.vps-details { width: auto; margin: 0.6rem 0; }
-.vps-traffic + .vps-details { margin-top: 1.1rem; }
-.vps-details > summary { padding: 0; font: inherit; }
-.vps-details > summary::before { opacity: 0.5; }
-.vps-details > .vps-details-content { min-width: 0; margin: 0.6rem 0 1rem; }
-.vps-system { margin: 0; font-size: inherit; }
-.vps-system > div { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1em; }
+.vps-tabs {
+  margin: 1rem 0 0;
+}
+.vps-tabs > .tab-list {
+  margin-bottom: 0.75rem;
+}
+.vps-tabs > .tab-list > [role="tab"] {
+  padding: 0.35rem 0.75rem;
+  font-size: var(--font-size-aside);
+}
+.vps-tabs > .tab-list > [role="tab"][hidden] {
+  display: none;
+}
+.vps-tabs > .tab-panels > .tab-content {
+  min-width: 0;
+}
+.vps-system {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 1.4rem;
+  margin: 0;
+  font-size: inherit;
+}
+.vps-system > div { display: contents; }
+.vps-system > div[hidden] { display: none; }
 .vps-system dt { white-space: nowrap; opacity: 0.6; }
 .vps-system dd { min-width: 0; margin: 0; }
 .vps-cpu-breakdown,
@@ -468,8 +524,8 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .vps-extra { margin-top: 0.8rem; }
 .vps-extra:first-child { margin-top: 0; }
 .vps-subtitle { margin: 0 0 0.4rem; font: inherit; font-style: italic; opacity: 0.6; }
-.vps-temperatures > div { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-.vps-temperatures dt { min-width: 0; }
+.vps-temperatures { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.vps-temperatures dt { min-width: 0; white-space: normal; }
 
 .vps-table-scroll { max-width: 100%; overflow-x: auto; }
 .vps-table {
@@ -497,10 +553,11 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 
 @media (max-width: 760px) {
   .vps-map { max-width: 24rem; }
-  .vps-resources { gap: 0.6rem; }
+  .vps-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 1rem; }
+  .vps-metric--wide { grid-column: 1 / -1; }
   .vps-cpu-breakdown,
   .vps-io-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4em 0.8em; }
-  .vps-system > div { gap: 0.6em; }
+  .vps-system { gap: 0.25rem 0.9rem; }
 }
 
 /* ==========================================================================
@@ -566,18 +623,24 @@ track-page {
 
 .track-played {
   position: absolute;
-  top: 0.45rem;
-  right: 0.5rem;
+  inset-inline: 0;
+  top: 0;
   z-index: 2;
-  padding: 0.08rem 0.38rem;
-  border-radius: var(--radius-sm);
-  background: rgba(18, 17, 15, 0.52);
-  color: rgba(245, 243, 238, 0.9);
+  padding: 0.45rem 0.6rem 1.8rem;
+  background: linear-gradient(
+    to bottom,
+    rgba(16, 15, 13, 0.72) 0%,
+    rgba(16, 15, 13, 0.36) 55%,
+    transparent 100%
+  );
+  color: rgba(245, 243, 238, 0.94);
   font-size: 0.85rem;
   font-style: italic;
   line-height: 1.35;
+  text-align: right;
   white-space: nowrap;
-  backdrop-filter: blur(4px);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }
 
 .track-overlay {
@@ -612,6 +675,10 @@ track-page {
   font-style: italic;
   line-height: 1.3;
   color: rgba(245, 243, 238, 0.8);
+}
+
+.track-entry.is-featured .track-played {
+  padding: 0.65rem 0.85rem 2.2rem;
 }
 
 .track-entry.is-featured .track-overlay {
@@ -664,6 +731,7 @@ track-page {
   }
 
   .track-played {
+    padding: 0.4rem 0.5rem 1.4rem;
     font-size: 0.8rem;
   }
 }
@@ -813,4 +881,78 @@ smokeping-page {
   margin: 1.5rem 0 0;
   font: inherit;
   font-style: italic;
+}
+
+/* ==========================================================================
+   Dev (<dev-page>)
+   ========================================================================== */
+dev-page {
+  overflow-wrap: anywhere;
+}
+.dev-intro {
+  margin: 0 0 1.4rem;
+}
+.dev-message {
+  margin: 1.4rem 0;
+  font-style: italic;
+  opacity: 0.6;
+}
+.dev-message[hidden],
+.dev-retry[hidden],
+.dev-stats[hidden] {
+  display: none;
+}
+.dev-group {
+  margin-top: 2rem;
+}
+.dev-group:first-child {
+  margin-top: 0;
+}
+.dev-list {
+  margin: 0.8rem 0 0;
+  padding-inline-start: var(--width-list-padding);
+}
+.dev-note {
+  font-style: italic;
+  opacity: 0.6;
+}
+.dev-retry {
+  margin-top: 0.5rem;
+}
+.dev-aside-heading {
+  margin: 0 0 0.5rem;
+  font: inherit;
+  font-style: italic;
+  opacity: 0.6;
+}
+.dev-stats {
+  margin-bottom: 1.5rem;
+}
+.dev-stats dl {
+  margin: 0;
+}
+.dev-stats dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.dev-stats dl > div + div {
+  margin-top: 0.3rem;
+}
+.dev-stats dt {
+  font-style: italic;
+  opacity: 0.6;
+}
+.dev-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.dev-external {
+  margin: 0;
+  font: inherit;
+  font-style: italic;
+}
+.dev-external + .dev-external {
+  margin-top: 0.35rem;
 }
