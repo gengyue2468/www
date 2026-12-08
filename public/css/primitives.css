@@ -403,8 +403,9 @@ site-dialog {
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.6rem 1.5rem;
-    margin-top: 1.5rem;
-    padding-block: 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    margin: 1.5rem -9.52381% 0;
+    padding: 0.5rem 9.52381% calc(0.5rem + env(safe-area-inset-bottom, 0px));
     background: var(--bg);
   }
 

@@ -418,7 +418,30 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
   animation: highlight 3s ease-out;
 }
 .vps-node-heading { flex-wrap: nowrap; }
-.vps-node-heading h2 { flex: 1 1 0; min-width: 0; margin: 0; font: inherit; font-weight: 600; }
+.vps-node-heading h2 { position: relative; flex: 1 1 0; min-width: 0; margin: 0; font: inherit; font-weight: 600; scroll-margin-top: 2rem; }
+.vps-node-title-link {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.vps-node-title-link::before {
+  content: "#";
+  position: absolute;
+  left: -1.1em;
+  top: 50%;
+  line-height: 1;
+  transform: translateY(-50%);
+  color: var(--ink-muted);
+  font-size: 0.75em;
+  font-weight: 400;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.vps-node-heading h2:hover .vps-node-title-link::before,
+.vps-node-title-link:focus-visible::before {
+  opacity: 1;
+}
 .vps-flag {
   --flag-scale: 1.15;
   display: inline-block;
@@ -614,6 +637,15 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
   .vps-map { max-width: 24rem; }
   .vps-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 1rem; }
   .vps-metric--wide { grid-column: 1 / -1; }
+  .vps-tabs > .tab-list {
+    margin-inline: -9.52381%;
+    padding-inline: calc(9.52381% - 0.75rem);
+  }
+  .vps-table-scroll {
+    max-width: none;
+    margin-inline: -9.52381%;
+    padding-inline: 9.52381%;
+  }
   .vps-cpu-breakdown,
   .vps-io-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4em 0.8em; }
   .vps-system { gap: 0.25rem 0.9rem; }

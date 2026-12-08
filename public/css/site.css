@@ -249,6 +249,10 @@ article > section > h1:first-child {
   padding-block: 0.2rem;
 }
 
+.nav-dropdown-group:last-child {
+  padding-bottom: 0;
+}
+
 .nav-dropdown-subtitle {
   padding: 0.2rem 0.8rem 0.1rem;
   font-size: 0.95rem;
@@ -1348,6 +1352,17 @@ label.margin-toggle:has(+ input.margin-toggle:focus-visible) {
 
   .post-nav-link strong {
     font-size: var(--font-size-body);
+  }
+
+  content-tabs > .tab-list {
+    margin-inline: -9.52381%;
+    padding-inline: 9.52381%;
+    scroll-padding-inline: 9.52381%;
+    scrollbar-width: none;
+  }
+
+  content-tabs > .tab-list::-webkit-scrollbar {
+    display: none;
   }
 
   .tab-list > [role="tab"],

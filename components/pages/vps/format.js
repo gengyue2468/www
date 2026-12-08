@@ -30,6 +30,14 @@ export const percent = value => (finite(value) ? `${number.format(value)}%` : "â
 export const latency = value => (finite(value) ? `${number.format(value)} ms` : "â€”");
 export const nameSortKey = node => text(node.name).normalize("NFKC").replace(/^[^\p{L}]+/u, "").trim();
 
+export function nodeAnchorId(node) {
+  const base = nameSortKey(node)
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || `vps-${String(node.id || "").replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
+}
+
 export function flagCode(value) {
   const match = typeof value === "string" && value.match(/^([\u{1F1E6}-\u{1F1FF}]{2})/u);
   return match ? [...match[1]].map(char => String.fromCharCode(char.codePointAt(0) - 0x1f1e6 + 97)).join("") : null;

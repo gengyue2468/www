@@ -24,6 +24,8 @@ description: Network latency, jitter, and packet loss overview across global pro
 - AS197540 netcup GmbH
 :::
 
+一些图表：
+
 <p class="smokeping-message" data-smokeping-message role="status" aria-live="polite">Loading…</p>
 <div class="smokeping-charts" data-smokeping-charts></div>
 <p class="smokeping-updated" data-smokeping-updated hidden></p>

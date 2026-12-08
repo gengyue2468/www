@@ -13,6 +13,7 @@ import {
   interfaceTotal,
   nameOrder,
   nameSortKey,
+  nodeAnchorId,
   nodeStatus,
   number,
   rate,
@@ -91,6 +92,7 @@ import { applyPatch } from "./stream-state.js";
       this.setupChoices("sort", sortChoices);
       this.setupChoices("filter", filterChoices);
       this.retry.addEventListener("click", () => this.connectStream(), { signal: this.controller.signal });
+      window.addEventListener("hashchange", () => this.scrollToHash(), { signal: this.controller.signal });
       window.addEventListener("pagehide", () => this.closeStream(), { signal: this.controller.signal });
       window.addEventListener("pageshow", () => { if (!document.hidden && !this.streamSource && !this.fallbackController) this.connectStream(); }, { signal: this.controller.signal });
       document.addEventListener("visibilitychange", () => {
@@ -188,7 +190,7 @@ import { applyPatch } from "./stream-state.js";
       clearTimeout(this.highlightTimer);
     }
 
-    jumpToNode(id) {
+    jumpToNode(id, updateHash = true) {
       let view = this.nodeViews?.get(id);
       if (!view) return;
       if (view.root.hidden && this.filterKey !== "all") {
@@ -202,6 +204,10 @@ import { applyPatch } from "./stream-state.js";
         view = this.nodeViews?.get(id);
         if (!view || view.root.hidden) return;
       }
+      if (updateHash && view.anchorId) {
+        const nextHash = `#${encodeURIComponent(view.anchorId)}`;
+        if (window.location.hash !== nextHash) history.replaceState(null, "", nextHash);
+      }
       const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
       view.root.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
       for (const item of this.nodeViews.values()) delete item.root.dataset.highlighted;
@@ -209,6 +215,19 @@ import { applyPatch } from "./stream-state.js";
       view.root.dataset.highlighted = "";
       clearTimeout(this.highlightTimer);
       this.highlightTimer = setTimeout(() => { delete view.root.dataset.highlighted; }, 3000);
+    }
+
+    scrollToHash() {
+      const raw = window.location.hash.slice(1);
+      if (!raw || !this.nodeViews?.size) return;
+      let target;
+      try { target = decodeURIComponent(raw); } catch { return; }
+      for (const [id, view] of this.nodeViews) {
+        if (view.anchorId === target || id === target) {
+          this.jumpToNode(id, false);
+          return;
+        }
+      }
     }
 
     closeStream() {
@@ -380,9 +399,22 @@ import { applyPatch } from "./stream-state.js";
         this.fleet.hidden = false;
         this.fleetMarquee?.schedule();
       }
+      const usedAnchors = new Set();
+      const anchorIds = new Map();
+      for (const node of nodes) {
+        const base = nodeAnchorId(node);
+        let candidate = base;
+        if (usedAnchors.has(candidate)) candidate = `${base}-${String(node.id).replace(/[^a-zA-Z0-9_-]+/g, "-")}`;
+        usedAnchors.add(candidate);
+        anchorIds.set(node.id, candidate);
+      }
       syncItems(this.list, this.nodeViews, nodes, node => node.id, createNode, (view, node) => {
-        if (!changed || changed.has(node.id)) updateNode(view, node);
+        if (!changed || changed.has(node.id)) updateNode(view, node, anchorIds.get(node.id));
       });
+      if (!this.initialHashHandled) {
+        this.initialHashHandled = true;
+        if (window.location.hash) this.scrollToHash();
+      }
       let visible = 0;
       const countries = new Set();
       for (const node of nodes) {

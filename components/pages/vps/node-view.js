@@ -124,8 +124,10 @@ export function createNode() {
   const header = element("header", "vps-node-header");
   const heading = element("div", "vps-node-heading");
   const name = element("h2");
+  const anchor = element("a", "vps-node-title-link");
   const nameText = createMarquee();
-  name.append(nameText.root);
+  anchor.append(nameText.root);
+  name.append(anchor);
   const state = element("span", "vps-state");
   heading.append(name, state);
   const sub = element("div", "vps-node-sub");
@@ -252,7 +254,7 @@ export function createNode() {
   probes.append(emptyProbes);
 
   return {
-    root, name: nameText.source, state, hardware: hardwareText.source, values, meters, rx, tx,
+    root, heading: name, anchor, anchorId: "", name: nameText.source, state, hardware: hardwareText.source, values, meters, rx, tx,
     uptimeValue: uptimeText.source, updated: updatedText.source, updatedContainer, fields,
     swap, thermal, temperatures, temperatureViews: new Map(), systemSection, processorSection, breakdown, breakdownViews,
     perCpu, coreList, coreViews: new Map(), storageSection, filesystemGroup, filesystemRows, filesystemViews: new Map(), ioGroup, ioViews,
@@ -261,10 +263,16 @@ export function createNode() {
   };
 }
 
-export function updateNode(view, node) {
+export function updateNode(view, node, anchorId = "") {
   const status = nodeStatus(node);
   view.root.dataset.state = status;
   view.root.toggleAttribute("data-stale", stale(node.updatedAt));
+  if (anchorId && view.anchorId !== anchorId) {
+    view.anchorId = anchorId;
+    view.heading.id = anchorId;
+    view.anchor.href = `#${encodeURIComponent(anchorId)}`;
+    view.anchor.setAttribute("aria-label", `链接到 ${text(node.name)}`);
+  }
   writeName(view.name, text(node.name));
   write(view.state, status[0].toUpperCase() + status.slice(1));
   write(view.hardware, text(node.cpuModel));
