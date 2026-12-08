@@ -1,5 +1,5 @@
 import { MarqueeController, createMarquee } from "../../ui/marquee.js";
-import { bindDropdownChoices } from "../../ui/dom.js";
+import { bindDropdownChoices, el as element } from "../../ui/dom.js";
 import { notifyError } from "../../ui/toast.js";
 import {
   bytes,
@@ -49,11 +49,24 @@ import { applyPatch } from "./stream-state.js";
           for (const value of this.fleet.querySelectorAll("dd")) {
             const content = createMarquee();
             content.source.textContent = value.textContent;
-            value.replaceChildren(content.root);
+            if (value.hasAttribute("data-vps-fleet-high-cpu") || value.hasAttribute("data-vps-fleet-high-memory") || value.hasAttribute("data-vps-fleet-high-disk")) {
+              const button = element("button", "vps-fleet-jump");
+              button.type = "button";
+              button.disabled = true;
+              button.append(content.root);
+              value.replaceChildren(button);
+            } else {
+              value.replaceChildren(content.root);
+            }
           }
           this.fleetMarquee = new MarqueeController(this.fleet, this.fleet, { preserveUpdates: true });
         }
         this.fleetMarquee.connect();
+        this.fleet.addEventListener("click", event => {
+          const button = event.target instanceof Element ? event.target.closest("[data-vps-jump]") : null;
+          const id = button?.getAttribute("data-vps-jump");
+          if (id) this.jumpToNode(id);
+        }, { signal: this.controller.signal });
       }
       if (mapRoot) {
         this.map ||= createMap(mapRoot);
@@ -172,6 +185,30 @@ import { applyPatch } from "./stream-state.js";
       this.controller?.abort();
       this.controller = null;
       clearInterval(this.ageTimer);
+      clearTimeout(this.highlightTimer);
+    }
+
+    jumpToNode(id) {
+      let view = this.nodeViews?.get(id);
+      if (!view) return;
+      if (view.root.hidden && this.filterKey !== "all") {
+        this.filterKey = "all";
+        const label = this.querySelector("[data-vps-filter-label]");
+        if (label) label.textContent = "All";
+        for (const btn of this.querySelectorAll("[data-vps-filter-options] button")) {
+          btn.setAttribute("aria-pressed", btn.dataset.value === "all" ? "true" : "false");
+        }
+        if (this.snapshot) this.applySnapshot(this.snapshot);
+        view = this.nodeViews?.get(id);
+        if (!view || view.root.hidden) return;
+      }
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      view.root.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      for (const item of this.nodeViews.values()) delete item.root.dataset.highlighted;
+      void view.root.offsetWidth;
+      view.root.dataset.highlighted = "";
+      clearTimeout(this.highlightTimer);
+      this.highlightTimer = setTimeout(() => { delete view.root.dataset.highlighted; }, 3000);
     }
 
     closeStream() {
@@ -301,7 +338,7 @@ import { applyPatch } from "./stream-state.js";
         const otherStates = states.filter(state => state !== "up").map(state => [state, nodes.filter(node => nodeStatus(node) === state).length]).filter(([, count]) => count);
         const values = {
           servers: `${up} / ${nodes.length} online`,
-          states: otherStates.map(([state, count]) => `${count} ${state}`).join(" · "),
+          states: otherStates.map(([state, count]) => `${count} ${state}`).join(" / "),
           regions: `${regions.size || "—"}${missingFlags ? ` (${missingFlags} without flags)` : ""}`,
           "high-cpu": highestUsage(nodes, "cpuPercent"),
           "high-memory": highestUsage(nodes, "memoryPercent"),
@@ -320,8 +357,22 @@ import { applyPatch } from "./stream-state.js";
           const target = this.fleet.querySelector(`[data-vps-fleet-${key}]`);
           const source = target?.querySelector("[data-marquee-source]");
           if (source) {
-            if (key.startsWith("high-")) writeName(source, value);
-            else write(source, value);
+            if (key.startsWith("high-")) {
+              const hit = value && typeof value === "object" ? value : null;
+              writeName(source, hit ? hit.label : "—");
+              const button = target.querySelector(".vps-fleet-jump");
+              if (button) {
+                if (hit) {
+                  button.setAttribute("data-vps-jump", hit.id);
+                  button.disabled = false;
+                } else {
+                  button.removeAttribute("data-vps-jump");
+                  button.disabled = true;
+                }
+              }
+            } else {
+              write(source, value);
+            }
           }
         }
         const statesRow = this.fleet.querySelector("[data-vps-fleet-states-row]");

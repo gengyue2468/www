@@ -206,7 +206,7 @@ const COMPONENT_TEMPLATE = `
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, rgba(110, 92, 62, 0.12) 0%, rgba(110, 92, 62, 0.07) 84%, transparent 100%);
+    background: rgba(110, 92, 62, 0.09);
     transform: scaleX(var(--playback-progress, 0));
     transform-origin: left;
     transition: transform 1s linear;
@@ -218,7 +218,7 @@ const COMPONENT_TEMPLATE = `
 
   @media (prefers-color-scheme: dark) {
     .card[data-progress-active]::after {
-      background: linear-gradient(90deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.04) 84%, transparent 100%);
+      background: rgba(255, 255, 255, 0.065);
     }
   }
 

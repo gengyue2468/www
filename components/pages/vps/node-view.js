@@ -112,6 +112,12 @@ function metricRow(label) {
   return { root, value: content.source };
 }
 
+function usageRatio(direct, used, total) {
+  if (finite(direct)) return Math.max(0, Math.min(1, direct / 100));
+  if (finite(used) && used >= 0 && finite(total) && total > 0) return Math.max(0, Math.min(1, used / total));
+  return 0;
+}
+
 export function createNode() {
   const idPrefix = `vps-node-${++nodeSequence}`;
   const root = element("article", "vps-node");
@@ -133,14 +139,16 @@ export function createNode() {
   header.append(heading, sub);
 
   const metrics = element("dl", "vps-metrics");
+  const meters = [];
   const values = ["CPU", "Memory", "Disk"].map(label => {
-    const group = element("div", "vps-metric");
+    const group = element("div", "vps-metric vps-metric--meter");
     const value = element("dd");
     const content = createMarquee();
     content.source.textContent = "—";
     value.append(content.root);
     group.append(element("dt", "", label), value);
     metrics.append(group);
+    meters.push(group);
     return content.source;
   });
 
@@ -188,6 +196,8 @@ export function createNode() {
   }
   system.append(systemList);
   const swap = metricRow("Swap");
+  swap.meter = swap.root.lastElementChild;
+  swap.meter.className = "vps-swap-meter";
   systemList.append(swap.root);
   const thermal = element("div", "vps-extra");
   thermal.append(element("p", "vps-subtitle", "Temperatures"));
@@ -200,6 +210,7 @@ export function createNode() {
   const breakdown = element("dl", "vps-cpu-breakdown");
   const breakdownViews = new Map(cpuFields.map(([key, label]) => {
     const row = metricRow(label);
+    if (key === "idlePercent") row.root.dataset.passive = "";
     breakdown.append(row.root);
     return [key, row];
   }));
@@ -241,7 +252,7 @@ export function createNode() {
   probes.append(emptyProbes);
 
   return {
-    root, name: nameText.source, state, hardware: hardwareText.source, values, rx, tx,
+    root, name: nameText.source, state, hardware: hardwareText.source, values, meters, rx, tx,
     uptimeValue: uptimeText.source, updated: updatedText.source, updatedContainer, fields,
     swap, thermal, temperatures, temperatureViews: new Map(), systemSection, processorSection, breakdown, breakdownViews,
     perCpu, coreList, coreViews: new Map(), storageSection, filesystemGroup, filesystemRows, filesystemViews: new Map(), ioGroup, ioViews,
@@ -260,6 +271,11 @@ export function updateNode(view, node) {
   [percent(node.cpuPercent), capacity(node.memoryUsedBytes, node.memoryTotalBytes, node.memoryPercent),
     capacity(node.diskUsedBytes, node.diskTotalBytes, node.diskPercent)]
     .forEach((value, index) => write(view.values[index], value));
+  [
+    usageRatio(node.cpuPercent),
+    usageRatio(node.memoryPercent, node.memoryUsedBytes, node.memoryTotalBytes),
+    usageRatio(node.diskPercent, node.diskUsedBytes, node.diskTotalBytes),
+  ].forEach((ratio, index) => view.meters[index].style.setProperty("--vps-fill", ratio.toFixed(4)));
   write(view.rx, `${rate(node.network?.rxBytesPerSecond)} ↓`);
   write(view.tx, `↑ ${rate(node.network?.txBytesPerSecond)}`);
   write(view.uptimeValue, uptime(node.uptimeSeconds));
@@ -271,6 +287,7 @@ export function updateNode(view, node) {
   Object.values(view.fields).forEach((field, index) => write(field, fields[index]));
   view.swap.root.hidden = !finite(node.swapUsedBytes) && !finite(node.swapTotalBytes);
   write(view.swap.value, capacity(node.swapUsedBytes, node.swapTotalBytes, null));
+  view.swap.meter.style.setProperty("--vps-fill", usageRatio(null, node.swapUsedBytes, node.swapTotalBytes).toFixed(4));
   const sensors = node.temperaturesCelsius && typeof node.temperaturesCelsius === "object" && !Array.isArray(node.temperaturesCelsius)
     ? Object.entries(node.temperaturesCelsius).filter(([, value]) => finite(value)) : [];
   view.thermal.hidden = !sensors.length;
@@ -290,18 +307,21 @@ export function updateNode(view, node) {
   for (const [key, row] of view.breakdownViews) {
     row.root.hidden = !finite(cpu[key]);
     write(row.value, percent(cpu[key]));
+    if (key !== "idlePercent") row.root.style.setProperty("--vps-fill", usageRatio(cpu[key]).toFixed(4));
   }
   const cores = Array.isArray(node.cpuCorePercents) ? node.cpuCorePercents.map((value, index) => ({ index, value })) : [];
   view.perCpu.hidden = !cores.some(core => finite(core.value));
   setSectionAvailable(view.processorSection, hasBreakdown || !view.perCpu.hidden, view.systemSection);
   syncItems(view.coreList, view.coreViews, cores, item => item.index, item => metricRow(`CPU ${item.index}`), (row, item) => {
     write(row.value, percent(item.value));
+    row.root.style.setProperty("--vps-fill", usageRatio(item.value).toFixed(4));
   });
 
   const filesystems = Array.isArray(node.filesystems) ? node.filesystems.filter(fs => fs && typeof fs.name === "string") : [];
   view.filesystemGroup.hidden = !filesystems.length;
   syncItems(view.filesystemRows, view.filesystemViews, filesystems, fs => fs.name, () => {
     const row = tableRow(4);
+    row.root.className = "vps-fs-row";
     const name = createMarquee();
     row.cells[0].append(name.root);
     row.label = name.source;
@@ -311,13 +331,16 @@ export function updateNode(view, node) {
     const usedPercent = finite(fs.usedBytes) && fs.usedBytes >= 0 && finite(fs.totalBytes) && fs.totalBytes > 0
       ? fs.usedBytes / fs.totalBytes * 100 : null;
     [bytes(fs.usedBytes), bytes(fs.totalBytes), percent(usedPercent)].forEach((value, index) => write(row.cells[index + 1], value));
+    row.root.style.setProperty("--vps-fill", usageRatio(usedPercent).toFixed(4));
   });
   const io = node.diskIo || {};
   view.ioGroup.hidden = !ioFields.some(([key]) => finite(io[key]));
   for (const [key, , format] of ioFields) write(view.ioViews.get(key).value, format(io[key]));
   setSectionAvailable(view.storageSection, !view.filesystemGroup.hidden || !view.ioGroup.hidden, view.systemSection);
 
-  timeLabel(view.networkTime, node.network?.sampledAt, stale(node.network?.sampledAt) ? "Older network sample: " : "Network sample: ");
+  const networkSampleStale = stale(node.network?.sampledAt);
+  view.networkTimeContainer.hidden = !networkSampleStale;
+  if (networkSampleStale) timeLabel(view.networkTime, node.network?.sampledAt, "Older network sample: ");
   const interfaces = node.network?.interfaces && typeof node.network.interfaces === "object" ? Object.entries(node.network.interfaces) : [];
   syncItems(view.interfaces, view.interfaceViews, interfaces, item => item[0], () => {
     const row = tableRow(5);
@@ -337,14 +360,12 @@ export function updateNode(view, node) {
     const row = tableRow(5);
     const target = createMarquee();
     const info = createMarquee();
-    const sample = createMarquee();
     info.root.classList.add("vps-probe-info");
-    sample.root.classList.add("vps-probe-info");
     row.target = target.source;
-    row.info = info.source;
+    row.info = element("span");
     row.sample = element("time");
-    sample.source.append(row.sample);
-    row.cells[0].append(target.root, info.root, sample.root);
+    info.source.append(row.info, document.createTextNode(" / "), row.sample);
+    row.cells[0].append(target.root, info.root);
     return row;
   }, (row, monitor) => {
     write(row.target, text(monitor.target));

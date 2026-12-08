@@ -34,6 +34,8 @@ import { writeName } from "../vps/format.js";
     .replace(/^([\u{1F1E6}-\u{1F1FF}]{2}\s*)(?:\[[^\]]+\]\s*)+/u, "$1")
     .trim();
 
+  const chartHeight = width => Math.round(Math.min(380, Math.max(260, width * 0.44)));
+
   function getThemeColors() {
     const styles = getComputedStyle(document.documentElement);
     const ink = styles.getPropertyValue("--ink").trim() || "#1f1d18";
@@ -41,11 +43,12 @@ import { writeName } from "../vps/format.js";
     const dark = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches;
     return {
       ink,
-      axisFont: `13px ${serif}`,
-      axis: dark ? "rgba(232, 230, 227, 0.55)" : "rgba(31, 29, 24, 0.55)",
+      median: dark ? "rgba(232, 230, 227, 0.88)" : "rgba(31, 29, 24, 0.88)",
+      axisFont: `15px ${serif}`,
+      axis: dark ? "rgba(232, 230, 227, 0.58)" : "rgba(31, 29, 24, 0.58)",
       grid: dark ? "rgba(232, 230, 227, 0.08)" : "rgba(31, 29, 24, 0.08)",
       smokeRgb: dark ? "232, 230, 227" : "31, 29, 24",
-      loss: dark ? "#e06c6c" : "#a33",
+      loss: dark ? "#d97373" : "#a33",
     };
   }
 
@@ -60,7 +63,8 @@ import { writeName } from "../vps/format.js";
           const iMin = Math.max(0, Math.floor(u.series[0].idxs?.[0] ?? 0));
           const iMax = Math.min(xs.length - 1, Math.ceil(u.series[0].idxs?.[1] ?? xs.length - 1));
           const count = Math.max(1, iMax - iMin);
-          const colW = Math.max(2, Math.min(10, Math.ceil(u.bbox.width / count)));
+          const stepPx = u.bbox.width / count;
+          const colW = Math.max(2, Math.ceil(stepPx));
 
           ctx.save();
           ctx.beginPath();
@@ -70,8 +74,8 @@ import { writeName } from "../vps/format.js";
           for (let i = iMin; i <= iMax; i++) {
             const sorted = pingsByIndex[i];
             if (!sorted || sorted.length < 2) continue;
-            const cx = Math.round(u.valToPos(xs[i], "x", true));
-            const left = Math.round(cx - colW / 2);
+            const cx = u.valToPos(xs[i], "x", true);
+            const left = Math.floor(cx - colW / 2);
             const n = sorted.length;
             const layers = Math.floor(n / 2);
             for (let k = 0; k < layers; k++) {
@@ -81,7 +85,7 @@ import { writeName } from "../vps/format.js";
               const yTop = u.valToPos(high, "y", true);
               const yBot = u.valToPos(low, "y", true);
               const h = Math.max(1, yBot - yTop);
-              const alpha = 0.045 + (k / Math.max(1, layers)) * 0.045;
+              const alpha = 0.035 + (k / Math.max(1, layers)) * 0.045;
               ctx.fillStyle = `rgba(${colors.smokeRgb}, ${alpha.toFixed(3)})`;
               ctx.fillRect(left, yTop, colW, h);
             }
@@ -91,10 +95,10 @@ import { writeName } from "../vps/format.js";
           for (let i = iMin; i <= iMax; i++) {
             const loss = lossesByIndex[i];
             if (!Number.isFinite(loss) || loss <= 0) continue;
-            const cx = Math.round(u.valToPos(xs[i], "x", true));
-            const left = Math.round(cx - colW / 2);
-            const h = Math.max(2, Math.round((Math.min(100, loss) / 100) * 14));
-            ctx.globalAlpha = 0.7;
+            const cx = u.valToPos(xs[i], "x", true);
+            const left = Math.floor(cx - colW / 2);
+            const h = Math.max(2, Math.round((Math.min(100, loss) / 100) * 10));
+            ctx.globalAlpha = 0.65;
             ctx.fillRect(left, u.bbox.top + u.bbox.height - h, colW, h);
           }
           ctx.restore();
@@ -129,7 +133,7 @@ import { writeName } from "../vps/format.js";
         this.resizeObserver = new ResizeObserver(() => {
           const width = Math.floor(this.chartsHost?.clientWidth || 0);
           if (width <= 0) return;
-          const height = width < 520 ? 190 : 220;
+          const height = chartHeight(width);
           for (const plot of this.plots || []) plot.setSize({ width, height });
         });
         this.resizeObserver.observe(this.chartsHost);
@@ -291,20 +295,21 @@ import { writeName } from "../vps/format.js";
 
       const colors = getThemeColors();
       const width = Math.max(280, Math.floor(this.chartsHost.clientWidth) || 560);
-      const height = width < 520 ? 190 : 220;
+      const height = chartHeight(width);
 
       for (const entry of entries) {
         const { chartTitle, targetId, targetLabel, probeLabel, series } = entry;
         const section = element("section", "smokeping-section");
 
-        const heading = element("h2", "ui-rule-heading smokeping-chart-title");
-        heading.append(element("span", "smokeping-chart-kind", `${chartTitle} / `));
-        const link = element("a");
+        const header = element("div", "smokeping-chart-header");
+        const heading = element("h2", "smokeping-chart-target");
+        const link = element("a", "smokeping-chart-link");
         writeName(link, targetLabel);
         link.href = targetUrl(targetId);
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        heading.append(link, element("span", "smokeping-chart-probe", ` / ${probeLabel}`));
+        heading.append(link);
+        header.append(heading, element("span", "smokeping-chart-meta", `${chartTitle} / ${probeLabel}`));
 
         const xs = [];
         const medians = [];
@@ -333,18 +338,18 @@ import { writeName } from "../vps/format.js";
         }
 
         const host = element("div", "smokeping-chart");
-        section.append(heading, host);
+        section.append(header, host);
         this.chartsHost.append(section);
 
         const yMax = globalMax > 0 ? globalMax * 1.12 : 10;
         const plot = new uPlot({
           width,
           height,
-          padding: [10, 18, 0, 4],
+          padding: [12, 12, 0, 0],
           legend: { show: false },
           cursor: {
             drag: { x: false, y: false },
-            points: { size: 5, fill: colors.ink, stroke: colors.ink },
+            points: { size: 4, fill: colors.median, stroke: colors.median },
           },
           scales: {
             x: { time: true },
@@ -353,17 +358,32 @@ import { writeName } from "../vps/format.js";
           axes: [
             {
               stroke: colors.axis,
-              grid: { stroke: colors.grid, width: 1 },
-              ticks: { stroke: colors.grid, width: 1 },
+              grid: { show: false },
+              ticks: { stroke: colors.grid, width: 1, size: 5 },
               font: colors.axisFont,
+              size: 36,
+              gap: 8,
               values: (_u, vals) => vals.map(v => axisTimeFormat.format(new Date(v * 1000))),
             },
             {
               stroke: colors.axis,
               grid: { stroke: colors.grid, width: 1 },
-              ticks: { stroke: colors.grid, width: 1 },
+              ticks: { show: false },
               font: colors.axisFont,
-              size: 56,
+              gap: 8,
+              size: (u, values) => {
+                if (!values?.length) return 48;
+                const ctx = u.ctx;
+                ctx.save();
+                ctx.font = colors.axisFont;
+                let max = 0;
+                for (const val of values) {
+                  const w = ctx.measureText(String(val)).width;
+                  if (w > max) max = w;
+                }
+                ctx.restore();
+                return Math.ceil(max) + 10;
+              },
               values: (_u, vals) => vals.map(formatAxisLatency),
             },
           ],
@@ -371,8 +391,8 @@ import { writeName } from "../vps/format.js";
             {},
             {
               label: "Median",
-              stroke: colors.ink,
-              width: 1.5,
+              stroke: colors.median,
+              width: 1.35,
               spanGaps: false,
               points: { show: false },
             },

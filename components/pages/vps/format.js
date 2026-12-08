@@ -52,9 +52,9 @@ export function capacity(used, total, value) {
 export const ioFields = [
   ["readBytesPerSecond", "Read", rate], ["writeBytesPerSecond", "Write", rate],
   ["readBytesTotal", "Read total", bytes], ["writeBytesTotal", "Written total", bytes],
-  ["utilizationPercent", "Utilization", percent], ["readTimePercent", "Read time", percent],
-  ["writeTimePercent", "Write time", percent], ["readAwaitMs", "Read await", latency],
-  ["writeAwaitMs", "Write await", latency],
+  ["readTimePercent", "Read time", percent], ["writeTimePercent", "Write time", percent],
+  ["readAwaitMs", "Read await", latency], ["writeAwaitMs", "Write await", latency],
+  ["utilizationPercent", "Utilization", percent],
   ["queueDepth", "Queue depth", value => (finite(value) ? preciseNumber.format(value) : "—")],
 ];
 
@@ -146,5 +146,5 @@ export function highestUsage(nodes, field) {
   const candidates = nodes.filter(node => nodeStatus(node) === "up" && !stale(node.updatedAt) && finite(node[field]) && node[field] >= 0);
   candidates.sort((a, b) => b[field] - a[field] || nameOrder.compare(nameSortKey(a), nameSortKey(b)) || nameOrder.compare(a.id, b.id));
   const node = candidates[0];
-  return node ? `${text(node.name)} · ${percent(node[field])}` : "—";
+  return node ? { id: node.id, label: `${text(node.name)} / ${percent(node[field])}` } : null;
 }

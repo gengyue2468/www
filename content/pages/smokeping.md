@@ -12,6 +12,7 @@ description: Network latency, jitter, and packet loss overview across global pro
 
 探针包括并不限于以下 ASN：
 
+::: list 3
 - AS979 NetLab Global
 - AS4538 China Education and Research Network Center
 - AS31898 Oracle Corporation
@@ -21,6 +22,7 @@ description: Network latency, jitter, and packet loss overview across global pro
 - AS54801 Zillion Network Inc.
 - AS133752 Leaseweb Hong Kong Limited
 - AS197540 netcup GmbH
+:::
 
 <p class="smokeping-message" data-smokeping-message role="status" aria-live="polite">Loading…</p>
 <div class="smokeping-charts" data-smokeping-charts></div>
