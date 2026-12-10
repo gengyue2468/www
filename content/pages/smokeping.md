@@ -3,13 +3,13 @@ title: Smokeping
 description: Network latency, jitter, and packet loss overview across global probes.
 ---
 
-<smokeping-page class="ui-editorial">
-<div class="ui-editorial-main">
-<p class="smokeping-intro">
+<p class="ui-banner smokeping-intro">
 推荐移步
   <a href="https://smokeping.uk" target="_blank" rel="noopener noreferrer">smokeping.uk</a> 查看。<a href="https://oss.oetiker.ch/smokeping/" target="_blank" rel="noopener noreferrer">[SmokePing 是什么？]</a>
 </p>
 
+<smokeping-page class="ui-editorial">
+<div class="ui-editorial-main">
 探针包括并不限于以下 ASN：
 
 ::: list 3

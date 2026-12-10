@@ -1,3 +1,5 @@
+import { apiUrl } from "../ui/api.js";
+
 (() => {
   const tagName = "isso-comments";
   if (customElements.get(tagName)) return;
@@ -30,7 +32,8 @@
       requests.delete(this);
       if (isComment) {
         requests.add(this);
-        return open.call(this, method, `/api/isso/new${target.search}`, ...args);
+        const path = `/isso/new${target.search}`;
+        return open.call(this, method, location.origin === "https://www.gengyue.dev" ? path : apiUrl(path), ...args);
       }
       return open.call(this, method, url, ...args);
     };

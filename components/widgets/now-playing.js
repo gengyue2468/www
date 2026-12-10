@@ -1,6 +1,7 @@
 import { MarqueeController } from "../ui/marquee.js";
 import { notifyError } from "../ui/toast.js";
 import { formatDateTime } from "../ui/time.js";
+import { apiUrl } from "../ui/api.js";
 
 const COMPONENT_TAG = "now-playing-card";
 
@@ -493,7 +494,7 @@ const COMPONENT_TEMPLATE = `
       controller.abort();
     }, 8000);
 
-    pendingRequest = fetch("/api/spotify/now", {
+    pendingRequest = fetch(apiUrl("/spotify/now"), {
       cache: "no-store",
       signal: controller.signal,
     })

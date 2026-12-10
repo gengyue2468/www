@@ -1,6 +1,7 @@
 import { bindDropdownChoices, el as element } from "../../ui/dom.js";
 import { MarqueeController } from "../../ui/marquee.js";
 import { notifyError } from "../../ui/toast.js";
+import { apiUrl } from "../../ui/api.js";
 import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from "./render.js";
 
 (() => {
@@ -97,7 +98,7 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       if (!this.loaded) this.setMessage("Loading status…");
 
       try {
-        const response = await fetch("/api/uptime/status", { signal: request.signal, cache: "no-store" });
+        const response = await fetch(apiUrl("/uptime/status"), { signal: request.signal, cache: "no-store" });
         if (!response.ok) throw new Error(`Status HTTP ${response.status}`);
         const data = await response.json();
         if (request.signal.aborted || this.controller !== controller) return;
@@ -212,7 +213,7 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       if (!this.incidentLoaded || pageIndex !== null) this.historyMessage.textContent = "Loading incidents…";
       try {
         const query = cursor === null ? "" : `?${new URLSearchParams({ cursor })}`;
-        const response = await fetch(`/api/uptime/incident${query}`, { signal: request.signal, cache: "no-store" });
+        const response = await fetch(apiUrl(`/uptime/incident${query}`), { signal: request.signal, cache: "no-store" });
         if (!response.ok) throw new Error(`Incidents HTTP ${response.status}`);
         const data = await response.json();
         if (request.signal.aborted || this.controller !== controller) return;

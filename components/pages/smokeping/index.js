@@ -3,6 +3,7 @@ import { el as element } from "../../ui/dom.js";
 import { formatDateTimeSeconds, HKT_TIME_ZONE } from "../../ui/time.js";
 import { notifyError } from "../../ui/toast.js";
 import { writeName } from "../vps/format.js";
+import { apiUrl } from "../../ui/api.js";
 
 (() => {
   const tagName = "smokeping-page";
@@ -181,8 +182,8 @@ import { writeName } from "../vps/format.js";
 
       try {
         const [targetsRes, summaryRes] = await Promise.all([
-          fetch("/api/smokeping/targets", { signal: request.signal, cache: "no-store" }),
-          fetch("/api/smokeping/summary", { signal: request.signal, cache: "no-store" }),
+          fetch(apiUrl("/smokeping/targets"), { signal: request.signal, cache: "no-store" }),
+          fetch(apiUrl("/smokeping/summary"), { signal: request.signal, cache: "no-store" }),
         ]);
         if (!targetsRes.ok) throw new Error(`Targets HTTP ${targetsRes.status}`);
         if (!summaryRes.ok) throw new Error(`Summary HTTP ${summaryRes.status}`);
@@ -248,7 +249,7 @@ import { writeName } from "../vps/format.js";
 
         const histories = await Promise.all(chosen.map(async item => {
           const query = new URLSearchParams({ target: item.targetId, sources: item.sourceId, range: RANGE, points: "160" });
-          const res = await fetch(`/api/smokeping/history?${query}`, { signal: request.signal, cache: "no-store" });
+          const res = await fetch(apiUrl(`/smokeping/history?${query}`), { signal: request.signal, cache: "no-store" });
           if (!res.ok) throw new Error(`History HTTP ${res.status}`);
           const data = await res.json();
           const series = data?.series?.[0];

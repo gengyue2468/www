@@ -50,6 +50,24 @@ input.margin-toggle {
   z-index: 1;
 }
 
+/* Full-bleed notice with text aligned to its editorial column. */
+.ui-banner {
+  position: relative;
+  isolation: isolate;
+  padding-block: 0.65rem;
+}
+.ui-banner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  left: -100vw;
+  right: -100vw;
+  background: var(--surface-hover);
+  border-block: 1px solid var(--border);
+  pointer-events: none;
+}
+
 /* 3. Paper modal dialog (<site-dialog>) */
 site-dialog {
   display: contents;

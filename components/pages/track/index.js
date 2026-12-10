@@ -2,6 +2,7 @@ import { MarqueeController, createMarquee } from "../../ui/marquee.js";
 import { el } from "../../ui/dom.js";
 import { notifyError } from "../../ui/toast.js";
 import { formatShortDateTime } from "../../ui/time.js";
+import { apiUrl } from "../../ui/api.js";
 
 (() => {
   const tagName = "track-page";
@@ -92,7 +93,7 @@ import { formatShortDateTime } from "../../ui/time.js";
       try {
         const query = new URLSearchParams({ limit: String(pageSize) });
         if (this.before != null) query.set("before", String(this.before));
-        const response = await fetch(`/api/spotify/recent?${query}`, { signal: request.signal, cache: "no-store" });
+        const response = await fetch(apiUrl(`/spotify/recent?${query}`), { signal: request.signal, cache: "no-store" });
         if (!response.ok) throw new Error(`Recent tracks HTTP ${response.status}`);
         const data = await response.json();
         if (request.signal.aborted || this.controller !== controller) return;

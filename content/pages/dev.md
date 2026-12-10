@@ -4,12 +4,12 @@ comment: false
 description: Dev
 ---
 
-<dev-page class="ui-editorial">
-<div class="ui-editorial-main">
-<p class="dev-intro">
+<p class="ui-banner dev-intro">
 推荐移步 <a href="https://dev.gy.run" target="_blank" rel="noopener noreferrer">dev.gy.run</a>，也可参阅<a href="https://github.com/gengyue2468" target="_blank" rel="noopener noreferrer">我的 GitHub</a>。
 </p>
 
+<dev-page class="ui-editorial">
+<div class="ui-editorial-main">
 <p class="dev-message" data-dev-message role="status" aria-live="polite">Loading…</p>
 <div class="dev-groups" data-dev-groups></div>
 <button class="ui-link-btn dev-retry" data-dev-retry type="button" hidden>Retry</button>

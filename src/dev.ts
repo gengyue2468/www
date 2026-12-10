@@ -114,7 +114,7 @@ const server = Bun.serve({
           const value = req.headers.get(name);
           if (value) headers.set(name, value);
         }
-        const upstream = await fetch(`https://www.gengyue.dev${pathname}${url.search}`, {
+        const upstream = await fetch(`https://api.gy.run${pathname.slice(4)}${url.search}`, {
           method: "POST", headers, body: await req.arrayBuffer(), signal: req.signal, redirect: "manual",
         });
         const responseHeaders = new Headers({ "Cache-Control": "no-store" });
@@ -132,7 +132,7 @@ const server = Bun.serve({
     if (req.method === "GET" && (["/api/spotify/now", "/api/spotify/recent", "/api/lastfm/now", "/api/lastfm/recent", "/api/memos", "/api/memos/calendar", "/api/memos/tags", "/api/uptime/status", "/api/uptime/incident", "/api/beszel", "/api/beszel/events", "/api/smokeping/targets", "/api/smokeping/summary", "/api/smokeping/history", "/api/dev/projects.json"].includes(pathname) || pathname.startsWith("/api/memos/attachments/"))) {
       if (pathname === "/api/beszel/events") server.timeout(req, 0);
       try {
-        const upstream = await fetch(`https://www.gengyue.dev${pathname}${url.search}`, {
+        const upstream = await fetch(`https://api.gy.run${pathname.slice(4)}${url.search}`, {
           headers: req.headers.has("Range") ? { Range: req.headers.get("Range")! } : {},
           signal: req.signal,
         });

@@ -2,6 +2,7 @@ import "../../content/image-viewer.js";
 import "../../content/code-block.js";
 import { notifyError } from "../../ui/toast.js";
 import { renderMemo } from "./markdown.js";
+import { apiUrl } from "../../ui/api.js";
 import {
   fitTagList,
   formatCalendarDate,
@@ -190,7 +191,7 @@ import {
       this.tagsMessage.textContent = "Loading tags…";
       this.tagsRetry.hidden = true;
       try {
-        const response = await fetch("/api/memos/tags", { signal: request.signal, cache: "no-store" });
+        const response = await fetch(apiUrl("/memos/tags"), { signal: request.signal, cache: "no-store" });
         if (!response.ok) throw new Error(`Tags HTTP ${response.status}`);
         const data = await response.json();
         if (request.signal.aborted || this.tagsRequestController !== request) return;
@@ -269,7 +270,7 @@ import {
       this.renderCalendar();
       try {
         const query = new URLSearchParams({ month, timeZone: this.timeZone });
-        const response = await fetch(`/api/memos/calendar?${query}`, { signal: request.signal, cache: "no-store" });
+        const response = await fetch(apiUrl(`/memos/calendar?${query}`), { signal: request.signal, cache: "no-store" });
         if (!response.ok) throw new Error(`Calendar HTTP ${response.status}`);
         const data = await response.json();
         if (request.signal.aborted || requestId !== this.calendarRequestId) return;
@@ -400,7 +401,7 @@ import {
           query.set("timeZone", this.timeZone);
         }
         if (token) query.set("token", token);
-        const response = await fetch(`/api/memos${query.toString() ? `?${query}` : ""}`, { signal: request.signal, cache: "no-store" });
+        const response = await fetch(apiUrl(`/memos${query.toString() ? `?${query}` : ""}`), { signal: request.signal, cache: "no-store" });
         if (!response.ok) throw new Error(`Memos HTTP ${response.status}`);
         const data = await response.json();
         if (!Array.isArray(data?.memos)) throw new Error("Invalid memos response");

@@ -27,11 +27,12 @@ import {
 import { applyMapTransform, createMap, mapPoint, resetMapTransform, updateMap, zoomMap } from "./map.js";
 import { createNode, syncItems, updateNode } from "./node-view.js";
 import { applyPatch } from "./stream-state.js";
+import { apiUrl } from "../../ui/api.js";
 
 (() => {
   const tagName = "vps-page";
   if (customElements.get(tagName)) return;
-  const API = "/api/beszel";
+  const API = apiUrl("/beszel");
 
   class VpsPage extends HTMLElement {
     connectedCallback() {

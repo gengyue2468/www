@@ -1,4 +1,5 @@
 import type { Plugin } from "./plugin.js";
+import { bundleClientScript } from "../utils/bundle-client.js";
 import { escapeHtmlAttr } from "../utils/seo.js";
 import config from "../config.js";
 
@@ -28,6 +29,7 @@ export const commentsPlugin: Plugin = {
     key: "isso-comments",
     fileName: "isso-comments",
     sourcePath: "article/comments.js",
+    transform: source => bundleClientScript(source, "article/comments.js"),
   }],
   webComponents: [{
     tagName: COMPONENT_TAG,

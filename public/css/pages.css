@@ -833,7 +833,8 @@ track-page {
 smokeping-page {
   overflow-wrap: anywhere;
 }
-.smokeping-intro {
+.smokeping-intro,
+.vps-intro {
   margin: 0 0 1.4rem;
 }
 .smokeping-message {

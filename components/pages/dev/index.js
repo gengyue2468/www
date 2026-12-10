@@ -1,11 +1,12 @@
 import { el as element } from "../../ui/dom.js";
 import { notifyError } from "../../ui/toast.js";
+import { apiUrl } from "../../ui/api.js";
 
 (() => {
   const tagName = "dev-page";
   if (customElements.get(tagName)) return;
 
-  const PROJECTS_URL = "/api/dev/projects.json";
+  const PROJECTS_URL = apiUrl("/dev/projects.json");
   const DEV_ORIGIN = "https://dev.gy.run";
 
   function safeHref(value) {

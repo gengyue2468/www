@@ -1,3 +1,5 @@
+import { apiUrl } from "../ui/api.js";
+
 (() => {
   const tagName = "recent-tracks-loader";
   if (customElements.get(tagName)) return;
@@ -22,7 +24,7 @@
 
     async load(signal) {
       try {
-        const response = await fetch("/api/lastfm/recent", {
+        const response = await fetch(apiUrl("/lastfm/recent"), {
           cache: "no-store",
           signal,
         });

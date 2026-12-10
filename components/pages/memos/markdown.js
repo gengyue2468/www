@@ -1,6 +1,7 @@
 import MarkdownIt from "markdown-it";
 import { el as element } from "../../ui/dom.js";
 import { formatDateTime } from "../../ui/time.js";
+import { apiUrl } from "../../ui/api.js";
 
 const markdown = new MarkdownIt({ html: false, breaks: true, linkify: true });
 const linkOpen = markdown.renderer.rules.link_open;
@@ -33,9 +34,11 @@ export function safeUrl(value) {
   try {
     const url = new URL(value, document.baseURI);
     if (!["http:", "https:"].includes(url.protocol)) return null;
-    // Keep attachments same-origin so the local preview can proxy them too.
-    return url.hostname === "www.gengyue.dev" && url.pathname.startsWith("/api/memos/attachments/")
-      ? url.pathname + url.search
+    // Accept both legacy and current API attachment URLs, including cached data.
+    const legacy = url.origin === "https://www.gengyue.dev" && url.pathname.startsWith("/api/memos/attachments/");
+    const current = url.origin === "https://api.gy.run" && url.pathname.startsWith("/memos/attachments/");
+    return legacy || current
+      ? apiUrl((legacy ? url.pathname.slice(4) : url.pathname) + url.search + url.hash)
       : url.href;
   } catch {
     return null;

@@ -3,6 +3,8 @@ title: VPS
 description: Servers, resource usage and network probes.
 ---
 
+<p class="ui-banner vps-intro">推荐移步 <a href="https://v-ps.net" target="_blank" rel="noopener noreferrer">v-ps.net</a> 以获得更加“现代”的体验。</p>
+
 <vps-page class="ui-editorial">
   <div class="ui-editorial-main">
   <div class="vps-overview">
