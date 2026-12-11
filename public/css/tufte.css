@@ -21,7 +21,6 @@ body {
   color: var(--ink);
   max-width: var(--max-width-body);
   counter-reset: sidenote-counter;
-  overflow-x: clip;
 }
 
 h2,

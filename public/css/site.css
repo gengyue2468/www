@@ -1044,6 +1044,10 @@ image-viewer {
   user-select: none;
 }
 
+.ttyd-terminal:has(> iframe[inert]) {
+  cursor: pointer;
+}
+
 .ttyd-terminal iframe {
   display: block;
   position: relative;
