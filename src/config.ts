@@ -112,8 +112,8 @@ const config: Config = {
     pageAuthorHashes: "02b0b77186c6",
     cap: {
       enabled: true,
-      widgetScriptUrl: "https://www.gengyue.dev/cap/assets/widget.js",
-      apiEndpoint: "https://www.gengyue.dev/cap/46a5d669de/",
+      widgetScriptUrl: "https://api.gy.run/cap/assets/widget.js",
+      apiEndpoint: "https://api.gy.run/cap/46a5d669de/",
     },
   },
 
