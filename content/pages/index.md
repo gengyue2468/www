@@ -3,7 +3,7 @@ title: Hi 👋!
 description: gengyue's webpage
 ---
 
-此地属于 gengyue。这个页面目前部署在 [Berohost](https://bero-host.de/) 的 VPS 上。 [^ [10th Anniversary M](https://bero-host.de/server/prepaid-kvm-rootserver-mieten), 4x EPYC Turin vCore, 12 GB DDR5 RAM, 120 GB Nvme SSD. Frankfurt, Germany. <br /> <br /> <span class="ttyd-terminal"><iframe src="https://www.gengyue.dev/tty/" title="gengyue ttyd terminal" loading="lazy" sandbox="allow-scripts allow-same-origin" style="width: 100%; height: 400px;"></iframe></span> <br />]
+此地属于 gengyue。这个页面目前部署在 [Berohost](https://bero-host.de/) 的 VPS 上。 [^ [10th Anniversary M](https://bero-host.de/server/prepaid-kvm-rootserver-mieten), 4x EPYC Turin vCore, 12 GB DDR5 RAM, 120 GB Nvme SSD. Frankfurt, Germany. <br /> <br /> <span class="ttyd-terminal"><iframe src="https://api.gy.run/tty" title="gengyue ttyd terminal" loading="lazy" sandbox="allow-scripts allow-same-origin" tabindex="-1" inert style="width: 100%; height: 400px;"></iframe></span> <br />]
 
 一些可以看的东西：
 

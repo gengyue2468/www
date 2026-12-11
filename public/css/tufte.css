@@ -1,6 +1,7 @@
 /* Tufte editorial typography and sidenote geometry. */
 html {
   font-size: var(--font-base-size);
+  overflow-x: clip;
 }
 
 :root,
@@ -20,7 +21,7 @@ body {
   color: var(--ink);
   max-width: var(--max-width-body);
   counter-reset: sidenote-counter;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 h2,

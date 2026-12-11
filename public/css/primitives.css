@@ -402,6 +402,11 @@ site-dialog {
 }
 
 @media (max-width: 760px) {
+  .ui-banner::before {
+    left: -9.52381%;
+    right: -9.52381%;
+  }
+
   .ui-editorial {
     display: block;
   }
