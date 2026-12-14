@@ -302,7 +302,7 @@ async function buildPostPages(
           commentsEnabled ? "#post-comments-title" : undefined,
         )
       : "";
-    const dateSeparator = formattedDate ? " · " : "";
+    const dateSeparator = formattedDate ? " / " : "";
     const contentData = {
       title: safeTitle,
       date: formattedDate,

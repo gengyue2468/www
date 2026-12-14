@@ -12,7 +12,7 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
   const sortChoices = [["default", "Default"], ["name-asc", "Name A–Z"], ["name-desc", "Name Z–A"],
     ["uptime", "24h uptime ↓"], ["latency", "Latency ↑"]];
   const filterChoices = [["all", "All"], ["up", "Operational"], ["down", "Down"],
-    ["pending", "Pending"], ["maintenance", "Maintenance"], ["unknown", "Unknown"]];
+    ["unknown", "Unknown"]];
 
   class StatusPage extends HTMLElement {
     connectedCallback() {
@@ -98,7 +98,7 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       if (!this.loaded) this.setMessage("Loading status…");
 
       try {
-        const response = await fetch(apiUrl("/uptime/status"), { signal: request.signal, cache: "no-store" });
+        const response = await fetch(apiUrl("/gatus/status"), { signal: request.signal, cache: "no-store" });
         if (!response.ok) throw new Error(`Status HTTP ${response.status}`);
         const data = await response.json();
         if (request.signal.aborted || this.controller !== controller) return;
@@ -203,6 +203,7 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       if (!this.controller || !this.currentIncidents || !this.history || !this.historyMessage || !this.historyPagination || !this.historyPrev || !this.historyNext || !this.historyPage || !this.historyRetry || this.incidentLoading) return;
       const controller = this.controller;
       const request = new AbortController();
+      let restart = false;
       const abort = () => request.abort();
       controller.signal.addEventListener("abort", abort, { once: true });
       this.incidentRequest = request;
@@ -210,23 +211,27 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       this.historyPrev.disabled = true;
       this.historyNext.disabled = true;
       this.historyRetry.disabled = true;
-      if (!this.incidentLoaded || pageIndex !== null) this.historyMessage.textContent = "Loading incidents…";
+      if (!this.incidentLoaded || pageIndex !== null) this.historyMessage.textContent = "Loading announcements…";
       try {
         const query = cursor === null ? "" : `?${new URLSearchParams({ cursor })}`;
-        const response = await fetch(apiUrl(`/uptime/incident${query}`), { signal: request.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(`Incidents HTTP ${response.status}`);
+        const response = await fetch(apiUrl(`/gatus/incident${query}`), { signal: request.signal, cache: "no-store" });
+        if (cursor !== null && (response.status === 400 || response.status === 409)) {
+          restart = true;
+          return;
+        }
+        if (!response.ok) throw new Error(`Announcements HTTP ${response.status}`);
         const data = await response.json();
         if (request.signal.aborted || this.controller !== controller) return;
         if (!data || !Array.isArray(data.current) || !Array.isArray(data.history) || typeof data.hasMore !== "boolean" ||
-          (data.hasMore && (typeof data.nextCursor !== "string" || !data.nextCursor || data.nextCursor === cursor))) throw new Error("Invalid incident response");
+            (data.hasMore && (typeof data.nextCursor !== "string" || !data.nextCursor || data.nextCursor === cursor))) throw new Error("Invalid announcement response");
         this.incidentCurrent = data.current;
         this.incidentPages ||= [];
-        if (!this.incidentLoaded || pageIndex !== null) {
-          const index = pageIndex ?? 0;
-          this.incidentPages[index] = { history: data.history, hasMore: data.hasMore, nextCursor: data.nextCursor };
-          this.incidentPageIndex = index;
-        } else if (this.incidentPages.length === 1) {
-          this.incidentPages[0] = { history: data.history, hasMore: data.hasMore, nextCursor: data.nextCursor };
+        if (pageIndex !== null) {
+          this.incidentPages[pageIndex] = { history: data.history, hasMore: data.hasMore, nextCursor: data.nextCursor };
+          this.incidentPageIndex = pageIndex;
+        } else if (!this.incidentLoaded || !this.incidentPageIndex) {
+          this.incidentPages = [{ history: data.history, hasMore: data.hasMore, nextCursor: data.nextCursor }];
+          this.incidentPageIndex = 0;
         }
         this.incidentLoaded = true;
         this.historyRetry.hidden = true;
@@ -235,9 +240,9 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
         if (request.signal.aborted || this.controller !== controller) return;
         this.incidentRetryCursor = cursor;
         this.incidentRetryPage = pageIndex;
-        this.historyMessage.textContent = this.incidentLoaded ? "Could not update incidents. Showing available results." : "Incidents unavailable.";
+        this.historyMessage.textContent = this.incidentLoaded ? "Could not update announcements. Showing available results." : "Announcements unavailable.";
         this.historyRetry.hidden = false;
-        notifyError(this.incidentLoaded ? "Failed to refresh incidents." : "Failed to load incidents.", error);
+        notifyError(this.incidentLoaded ? "Failed to refresh announcements." : "Failed to load announcements.", error);
       } finally {
         controller.signal.removeEventListener("abort", abort);
         if (this.incidentRequest === request) this.incidentRequest = null;
@@ -247,6 +252,12 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
           const page = this.incidentPages?.[this.incidentPageIndex || 0];
           this.historyPrev.disabled = !this.incidentPageIndex;
           this.historyNext.disabled = !page?.hasMore;
+          if (restart) {
+            this.incidentLoaded = false;
+            this.incidentPageIndex = 0;
+            this.incidentPages = [];
+            void this.loadIncidents();
+          }
         }
       }
     }
@@ -261,25 +272,19 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
         marquee.connect();
         this.marquees.push(marquee);
       };
-      const current = this.incidentCurrent.filter(item => item && item.id != null);
-      const currentIds = new Set(current.map(item => String(item.id)));
+      const current = this.incidentCurrent.filter(item => item && typeof item.message === "string");
       this.currentIncidents.hidden = !current.length;
       this.currentIncidents.replaceChildren();
       if (current.length) {
-        this.currentIncidents.append(element("h2", "ui-rule-heading status-incident-heading", "Current incidents"));
+        this.currentIncidents.append(element("h2", "ui-rule-heading status-incident-heading", "Announcements"));
         for (const item of current) mountIncident(this.currentIncidents, item);
       }
       const index = this.incidentPageIndex || 0;
       const page = this.incidentPages[index];
-      const seen = new Set(currentIds);
-      const history = page.history.filter(item => {
-        if (item?.id == null || seen.has(String(item.id))) return false;
-        seen.add(String(item.id));
-        return true;
-      });
+      const history = page.history.filter(item => item && typeof item.message === "string");
       this.history.replaceChildren();
       for (const item of history) mountIncident(this.history, item);
-      this.historyMessage.textContent = history.length ? "" : index || page.hasMore ? "No other incidents on this page." : "No past incidents.";
+      this.historyMessage.textContent = history.length ? "" : "No archived announcements.";
       this.historyPagination.hidden = index === 0 && !page.hasMore;
       this.historyPage.textContent = `Page ${index + 1}`;
       this.historyPrev.disabled = index === 0;

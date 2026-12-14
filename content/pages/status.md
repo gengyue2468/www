@@ -7,7 +7,7 @@ description: Service status and availability.
   <div class="ui-editorial-main">
   <p class="status-message" data-status-message role="status" aria-live="polite">Loading status…</p>
   <div class="status-overview" data-status-overview></div>
-  <section class="status-current-incidents" data-status-current hidden aria-label="Current incidents"></section>
+  <section class="status-current-incidents" data-status-current hidden aria-label="Current announcements"></section>
   <div class="status-notices" data-status-notices></div>
   <div class="status-groups" data-status-groups></div>
   <p class="status-updated" data-status-updated hidden></p>
@@ -15,10 +15,10 @@ description: Service status and availability.
   <p class="status-empty" data-status-empty hidden>No matching services.</p>
   <noscript><p>Enable JavaScript to view status.</p></noscript>
   </div>
-  <aside class="ui-editorial-aside status-history" aria-label="Incident history">
-    <h2 class="ui-rule-heading">Incident history</h2>
+  <aside class="ui-editorial-aside status-history" aria-label="Archived announcements">
+    <h2 class="ui-rule-heading">Archived announcements</h2>
     <div data-status-history></div>
-    <p class="status-history-message" data-status-history-message role="status" aria-live="polite">Loading incidents…</p>
+    <p class="status-history-message" data-status-history-message role="status" aria-live="polite">Loading announcements…</p>
     <div class="status-history-pagination" data-status-history-pagination hidden>
       <button class="ui-link-btn" data-status-history-prev type="button">Previous</button>
       <span data-status-history-page></span>

@@ -16,12 +16,9 @@ const percentFormatter = new Intl.NumberFormat("en", {
 const latencyFormatter = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
 export function stateInfo(status) {
-  if (status == null || status === "") return { className: "unknown", label: "Unknown" };
-  switch (Number(status)) {
+  switch (status) {
     case 1: return { className: "up", label: "Operational" };
     case 0: return { className: "down", label: "Down" };
-    case 2: return { className: "pending", label: "Pending" };
-    case 3: return { className: "maintenance", label: "Maintenance" };
     default: return { className: "unknown", label: "Unknown" };
   }
 }
@@ -39,7 +36,7 @@ export function formatCheckedAt(value) {
 }
 
 export function formatUptime(value) {
-  const uptime = Number(value);
+  const uptime = typeof value === "number" ? value : NaN;
   return Number.isFinite(uptime) ? percentFormatter.format(Math.max(0, Math.min(1, uptime))) : "—";
 }
 
@@ -50,30 +47,25 @@ export function formatLatency(value) {
 
 export function renderIncident(item) {
   const article = element("article", "status-incident");
-  const heading = element("div", "status-incident-header");
-  const title = createMarquee({
-    tag: "h3",
-    className: "status-incident-title",
-    text: typeof item.title === "string" && item.title.trim() ? item.title : "Incident",
-  });
-  heading.append(title.root);
-  if (typeof item.style === "string" && item.style.trim()) heading.append(element("span", "status-incident-style", item.style));
-  article.append(heading);
-  if (typeof item.content === "string" && item.content.trim()) {
+  const heading = element("div", "status-incident-header status-announcement-header");
+  if (typeof item.type === "string" && item.type && item.type !== "none") {
+    heading.append(element("span", "status-incident-style", item.type));
+  }
+  if (typeof item.message === "string" && item.message.trim()) {
     const content = element("div", "status-incident-content");
-    content.innerHTML = incidentMarkdown.render(item.content);
+    content.innerHTML = incidentMarkdown.render(item.message);
     for (const image of content.querySelectorAll("img")) {
       image.loading = "lazy";
       image.decoding = "async";
     }
-    article.append(content);
+    heading.append(content);
   }
+  if (heading.childElementCount) article.append(heading);
   const meta = element("div", "status-incident-meta");
-  for (const [label, value] of [["Created", item.createdDate], ["Updated", item.lastUpdatedDate]]) {
+  for (const value of [item.timestamp]) {
     if (typeof value !== "string" || !value.trim()) continue;
     const date = parseUtcDate(value);
     const row = element("span");
-    row.append(element("span", "status-incident-meta-label", `${label}:`));
     const timeMarquee = createMarquee({ className: "status-incident-meta-time" });
     const time = element("time", "", Number.isFinite(date.getTime()) ? formatDateTimeSeconds(date) : value);
     if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();
@@ -119,7 +111,7 @@ export function renderMonitor(monitor, history) {
       dot.textContent = levels[level];
       dot.setAttribute("aria-hidden", "true");
       const title = document.createElementNS(svgNamespace, "title");
-      title.textContent = `${state.label} · ${formatLatency(check?.ping)} · ${formatCheckedAt(check?.time)}`;
+      title.textContent = `${state.label} / ${formatLatency(check?.ping)} / ${formatCheckedAt(check?.time)}`;
       dot.append(title);
       heartbeat.append(dot);
     }

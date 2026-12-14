@@ -250,6 +250,8 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .status-message[hidden] { display: none; }
 .status-incident { margin: 1rem 0; padding: 0; }
 .status-incident-header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75em; }
+.status-announcement-header { display: flow-root; }
+.status-announcement-header .status-incident-style { float: right; margin-left: 0.75em; }
 .status-incident-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: inherit; font-weight: 400; }
 .status-incident-style { flex: none; opacity: 0.6; font-style: italic; }
 .status-incident-content { margin: 0.35rem 0; font: inherit; overflow-wrap: anywhere; }

@@ -171,7 +171,7 @@ import { apiUrl } from "../../ui/api.js";
       const title = createMarquee({ tag: "strong", className: "track-title", text: track.name });
       overlay.append(title.root);
       const artists = Array.isArray(track.artists) ? track.artists.join(", ") : "Unknown artist";
-      const meta = createMarquee({ className: "track-meta", text: `${artists}${track.album ? ` · ${track.album}` : ""}` });
+      const meta = createMarquee({ className: "track-meta", text: `${artists}${track.album ? ` / ${track.album}` : ""}` });
       overlay.append(meta.root);
       link.append(overlay);
       entry.append(link);
