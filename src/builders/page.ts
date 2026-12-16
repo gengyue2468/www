@@ -98,7 +98,10 @@ export async function buildPage(
 
   html = addSidenoteConnector(html);
   const commentsEnabled = config.isso.enabled && frontmatter.comment === true;
-  const headLinks = hasMathHtml(html) ? mathStylesheet(assets.katexStylesheetHref) : "";
+  const headLinks = [
+    hasMathHtml(html) ? mathStylesheet(assets.katexStylesheetHref) : "",
+    route === "/" ? '<link rel="preconnect" href="https://api.gy.run" />' : "",
+  ].filter(Boolean).join("\n    ");
   const contentData = {
     title: escapeHtmlText(title),
     content: html + (commentsEnabled ? generateIssoCommentsHTML(route, title) : ""),
