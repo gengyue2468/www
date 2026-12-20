@@ -1,7 +1,7 @@
 ---
 title: Friends
 comment: true
-description: 朋友们的自留地。
+description: 友链页
 ---
 欢迎和我交换友链 ~
 

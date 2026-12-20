@@ -1,6 +1,6 @@
 ---
 title: Smokeping
-description: Network latency, jitter, and packet loss overview across global probes.
+description: 网络探针
 ---
 
 <p class="ui-banner smokeping-intro">

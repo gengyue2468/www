@@ -1,6 +1,6 @@
 ---
 title: Status
-description: Service status and availability.
+description: 状态页
 ---
 
 <status-page class="ui-editorial">

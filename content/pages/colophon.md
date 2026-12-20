@@ -1,6 +1,6 @@
 ---
 title: Colophon
-description: 这个网站是怎么搭起来的。
+description: 此网站的出版信息
 ---
 此页面使用 [Bun](https://bun.com/) 和 [TypeScript](https://www.typescriptlang.org/) 构建，部署在 [Berohost](https://bero-host.de/) 的 VPS 上。
 

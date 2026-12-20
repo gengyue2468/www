@@ -1,6 +1,6 @@
 ---
 title: VPS
-description: Servers, resource usage and network probes.
+description: 服务器监控
 ---
 
 <p class="ui-banner vps-intro">推荐移步 <a href="https://v-ps.net" target="_blank" rel="noopener noreferrer">v-ps.net</a> 以获得更加“现代”的体验。</p>
