@@ -2,7 +2,7 @@ import { join } from "path";
 import type { ClientScriptDefinition } from "../extensions/plugin.js";
 import type { AssetManifest } from "../types.js";
 import { readFileContent } from "./fs.js";
-import { minifyHtmlTemplateConstant, minifyJavaScript } from "./minify.js";
+import { minifyHtmlTemplateConstant, minifyJavaScriptAsync } from "./minify.js";
 import { AppError, ErrorCode } from "./errors.js";
 
 // Only owned implementation details. Never include lifecycle hooks, DOM or
@@ -49,13 +49,13 @@ export async function loadClientScriptSource(
   let source = definition.sourcePath
     ? await readFileContent(join(componentsDir, definition.sourcePath))
     : await definition.source!(assets);
-  source = definition.transform ? await definition.transform(source, assets) : source;
-  if (!minify) return source;
   try {
     for (const name of definition.htmlTemplateConstants || []) {
       source = await minifyHtmlTemplateConstant(source, name);
     }
-    return minifyJavaScript(source, { internalProperties: INTERNAL_PROPERTIES });
+    source = definition.transform ? await definition.transform(source, assets) : source;
+    if (!minify) return source;
+    return await minifyJavaScriptAsync(source, { internalProperties: INTERNAL_PROPERTIES });
   } catch (err) {
     throw AppError.fromError(err, ErrorCode.BUILD_ERROR, { key: definition.key, sourcePath: definition.sourcePath });
   }

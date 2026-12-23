@@ -1,7 +1,7 @@
-import { join, dirname, relative } from "path";
+import { join, dirname } from "path";
 import { mkdir, rm, readdir, rename, stat } from "fs/promises";
 import type { Dirent } from "fs";
-import { ensureDir, loadLayout, copyPublicFiles, copyDirectory, readFileContent, writeFileContent } from "./utils/fs.js";
+import { ensureDir, loadLayout, copyPublicFiles, copyDirectory, readFileContent, writeFileContent, collectFiles } from "./utils/fs.js";
 import { buildPage } from "./builders/page.js";
 import { buildCollection, getRequiredLayouts } from "./builders/collection.js";
 import { generateRSS } from "./generators/rss.js";
@@ -9,36 +9,17 @@ import { generateSitemap } from "./generators/sitemap.js";
 import { generateRobotsTxt } from "./generators/robots.js";
 import { generateTagCatalog } from "./generators/tags.js";
 import { emitMarkdownFiles, generateLlmsTxt } from "./generators/llms.js";
-import { registerPlugin, getClientScriptDefinitions, getComposedHooks } from "./extensions/plugin.js";
-import { mermaidPlugin } from "./extensions/mermaid.js";
-import { nodeseekPlugin } from "./extensions/nodeseek.js";
-import { nowPlayingPlugin } from "./extensions/now-playing.js";
-import { recentTracksPlugin } from "./extensions/recent-tracks.js";
-import { postActionsPlugin } from "./extensions/post-actions.js";
-import { sidenotePlugin } from "./extensions/sidenotes.js";
-import { commentsPlugin } from "./extensions/comments.js";
-import { codeBlockPlugin } from "./extensions/code-block.js";
-import { imageViewerPlugin } from "./extensions/image-viewer.js";
-import { contentTabsPlugin } from "./extensions/content-tabs.js";
-import { tablesPlugin } from "./extensions/tables.js";
-import { dropdownPlugin } from "./extensions/dropdown.js";
-import { dialogPlugin } from "./extensions/dialog.js";
-import { toastPlugin } from "./extensions/toast.js";
-import { listCollapsePlugin } from "./extensions/list-collapse.js";
-import { memosPlugin } from "./extensions/memos.js";
-import { statusPlugin } from "./extensions/status.js";
-import { vpsPlugin } from "./extensions/vps.js";
-import { trackPlugin } from "./extensions/track.js";
-import { smokepingPlugin } from "./extensions/smokeping.js";
-import { devPlugin } from "./extensions/dev.js";
+import { getClientScriptDefinitions, getComposedHooks } from "./extensions/plugin.js";
+import { registerBuiltInPlugins } from "./extensions/builtins.js";
 import { AppError, ErrorCode, errorReporter, isENOENT } from "./utils/errors.js";
 import { cleanBaseUrl } from "./utils/url.js";
 import { auditDist, type HtmlAuditIssueKind } from "./utils/html-audit.js";
-import { contentHash, emitHashedTextAsset } from "./utils/assets.js";
+import { HASH_LENGTH, contentHash, emitHashedTextAsset } from "./utils/assets.js";
 import { loadClientScriptSource } from "./utils/client-scripts.js";
 import { prepareMermaidRuntime } from "./utils/mermaid-assets.js";
 import { getMinifiedCss, SITE_STYLESHEETS } from "./utils/stylesheets.js";
-import { minifyCss, minifyHtmlFiles, minifySvgFiles } from "./utils/minify.js";
+import { disposeMinifyPool, minifyCss, minifyHtmlFiles, minifySvgFiles } from "./utils/minify.js";
+import { mapLimit } from "./utils/parallel.js";
 import type { AssetManifest, CollectionOutput } from "./types.js";
 import config from "./config.js";
 import { cleanAbandonedStaging, isProcessAlive } from "./utils/build-staging.js";
@@ -47,27 +28,7 @@ export interface BuildOptions {
   development?: boolean;
 }
 
-registerPlugin(mermaidPlugin);
-registerPlugin(nodeseekPlugin);
-registerPlugin(contentTabsPlugin);
-registerPlugin(nowPlayingPlugin);
-registerPlugin(recentTracksPlugin);
-registerPlugin(postActionsPlugin);
-registerPlugin(sidenotePlugin);
-registerPlugin(commentsPlugin);
-registerPlugin(codeBlockPlugin);
-registerPlugin(imageViewerPlugin);
-registerPlugin(tablesPlugin);
-registerPlugin(dropdownPlugin);
-registerPlugin(dialogPlugin);
-registerPlugin(toastPlugin);
-registerPlugin(listCollapsePlugin);
-registerPlugin(memosPlugin);
-registerPlugin(statusPlugin);
-registerPlugin(vpsPlugin);
-registerPlugin(trackPlugin);
-registerPlugin(smokepingPlugin);
-registerPlugin(devPlugin);
+registerBuiltInPlugins();
 
 class PerformanceTimer {
   private times = new Map<string, number>();
@@ -103,6 +64,27 @@ class PerformanceTimer {
     this.times.clear();
     this.results = [];
   }
+}
+
+async function timed<T>(timer: PerformanceTimer, name: string, run: () => Promise<T>): Promise<T> {
+  timer.start(name);
+  try {
+    return await run();
+  } finally {
+    timer.end(name);
+  }
+}
+
+/** Wait for every parallel task before surfacing the first failure so staging is quiescent. */
+async function waitForAll<T extends readonly Promise<unknown>[]>(
+  promises: readonly [...T],
+): Promise<{ [K in keyof T]: Awaited<T[K]> }> {
+  const results = await Promise.allSettled(promises);
+  const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+  if (failure) throw failure.reason;
+  return results.map(result => (result as PromiseFulfilledResult<unknown>).value) as {
+    [K in keyof T]: Awaited<T[K]>;
+  };
 }
 
 async function buildStaticPages(
@@ -162,10 +144,9 @@ async function buildCollections(
     collections.map(async (coll) => {
       timer.start(`collection:${coll.name}`);
       try {
-        const output = await buildCollection(
+        return await buildCollection(
           coll, baseLayout, layoutsMap, assets, currentYear, hooks
         );
-        return output;
       } finally {
         timer.end(`collection:${coll.name}`);
       }
@@ -216,8 +197,12 @@ async function generateLlmOutputs(allCollectionOutputs: CollectionOutput[]): Pro
   if (!config.llms.enabled) return;
 
   try {
-    await emitMarkdownFiles(allCollectionOutputs);
-    await generateLlmsTxt(allCollectionOutputs);
+    const results = await Promise.allSettled([
+      emitMarkdownFiles(allCollectionOutputs),
+      generateLlmsTxt(allCollectionOutputs),
+    ]);
+    const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (failure) throw failure.reason;
   } catch (err) {
     errorReporter.report(
       AppError.fromError(err, ErrorCode.BUILD_ERROR, { phase: "llms" })
@@ -276,60 +261,81 @@ async function requireDirectory(directory: string, label: string): Promise<void>
 }
 
 async function validateBuildInputs(): Promise<void> {
-  await requireDirectory(config.dirs.pages, "pages");
-  await requireDirectory(config.dirs.public, "public");
-  await requireDirectory(config.dirs.components, "components");
-  await requireDirectory(config.dirs.layouts, "layouts");
+  const checks: Array<() => Promise<void>> = [
+    () => requireDirectory(config.dirs.pages, "pages"),
+    () => requireDirectory(config.dirs.public, "public"),
+    () => requireDirectory(config.dirs.components, "components"),
+    () => requireDirectory(config.dirs.layouts, "layouts"),
+  ];
 
   for (const [route, file] of Object.entries(config.routes)) {
-    const filePath = join(config.dirs.pages, file);
-    if (!(await Bun.file(filePath).exists())) {
-      throw new AppError(`Route source not found: ${filePath}`, ErrorCode.FILE_NOT_FOUND, { route, filePath });
-    }
+    checks.push(async () => {
+      const filePath = join(config.dirs.pages, file);
+      if (!(await Bun.file(filePath).exists())) {
+        throw new AppError(`Route source not found: ${filePath}`, ErrorCode.FILE_NOT_FOUND, { route, filePath });
+      }
+    });
   }
 
   const requiredLayouts = ["base", "page", ...getRequiredLayouts(config.collections)];
   for (const layout of new Set(requiredLayouts)) {
-    const layoutPath = join(config.dirs.layouts, `${layout}.html`);
-    if (!(await Bun.file(layoutPath).exists())) {
-      throw new AppError(`Required layout not found: ${layoutPath}`, ErrorCode.FILE_NOT_FOUND, { layout, layoutPath });
-    }
+    checks.push(async () => {
+      const layoutPath = join(config.dirs.layouts, `${layout}.html`);
+      if (!(await Bun.file(layoutPath).exists())) {
+        throw new AppError(`Required layout not found: ${layoutPath}`, ErrorCode.FILE_NOT_FOUND, { layout, layoutPath });
+      }
+    });
   }
 
   for (const cssFile of SITE_STYLESHEETS) {
-    const cssPath = join(config.dirs.public, cssFile);
-    if (!(await Bun.file(cssPath).exists())) {
-      throw new AppError(`Required stylesheet not found: ${cssPath}`, ErrorCode.FILE_NOT_FOUND, { cssPath });
-    }
+    checks.push(async () => {
+      const cssPath = join(config.dirs.public, cssFile);
+      if (!(await Bun.file(cssPath).exists())) {
+        throw new AppError(`Required stylesheet not found: ${cssPath}`, ErrorCode.FILE_NOT_FOUND, { cssPath });
+      }
+    });
   }
 
-  const notFoundPath = join(config.dirs.pages, "404.md");
-  if (!(await Bun.file(notFoundPath).exists())) {
-    throw new AppError(`Required 404 page not found: ${notFoundPath}`, ErrorCode.FILE_NOT_FOUND, { notFoundPath });
-  }
+  checks.push(async () => {
+    const notFoundPath = join(config.dirs.pages, "404.md");
+    if (!(await Bun.file(notFoundPath).exists())) {
+      throw new AppError(`Required 404 page not found: ${notFoundPath}`, ErrorCode.FILE_NOT_FOUND, { notFoundPath });
+    }
+  });
 
   for (const collection of config.collections) {
-    const srcDir = collection.srcDir || join(config.rootDir, "content", collection.name);
-    await requireDirectory(srcDir, `collection '${collection.name}'`);
+    checks.push(() => {
+      const srcDir = collection.srcDir || join(config.rootDir, "content", collection.name);
+      return requireDirectory(srcDir, `collection '${collection.name}'`);
+    });
   }
 
-  const katexCss = join(config.rootDir, "node_modules", "katex", "dist", "katex.min.css");
-  if (!(await Bun.file(katexCss).exists())) {
-    throw new AppError(`KaTeX dependency is not installed: ${katexCss}`, ErrorCode.FILE_NOT_FOUND, { katexCss });
+  checks.push(async () => {
+    const katexCss = join(config.rootDir, "node_modules", "katex", "dist", "katex.min.css");
+    if (!(await Bun.file(katexCss).exists())) {
+      throw new AppError(`KaTeX dependency is not installed: ${katexCss}`, ErrorCode.FILE_NOT_FOUND, { katexCss });
+    }
+  });
+
+  const results = await Promise.allSettled(checks.map(check => check()));
+  for (const result of results) {
+    if (result.status === "rejected") throw result.reason;
   }
 }
 
 async function copyKatexAssets(destDir: string): Promise<string> {
   const sourceDir = join(config.rootDir, "node_modules", "katex", "dist");
-  await ensureDir(destDir);
-
-  const sourceCss = await readFileContent(join(sourceDir, "katex.min.css"));
   const sourceFontsDir = join(sourceDir, "fonts");
-  const packageMetadata = await readFileContent(join(sourceDir, "..", "package.json"));
+  const [sourceCss, packageMetadata] = await Promise.all([
+    readFileContent(join(sourceDir, "katex.min.css")),
+    readFileContent(join(sourceDir, "..", "package.json")),
+  ]);
   const fontsDirectoryName = `fonts.${contentHash(`${packageMetadata}\0${sourceCss}`)}`;
   const css = minifyCss(sourceCss.replaceAll("url(fonts/", `url(${fontsDirectoryName}/`), "katex.css");
-  const cssFileName = await emitHashedTextAsset(destDir, "katex", ".css", css);
-  await copyDirectory(sourceFontsDir, join(destDir, fontsDirectoryName));
+  const [cssFileName] = await waitForAll([
+    emitHashedTextAsset(destDir, "katex", ".css", css),
+    copyDirectory(sourceFontsDir, join(destDir, fontsDirectoryName)),
+  ]);
   return `/katex/${cssFileName}`;
 }
 
@@ -344,9 +350,13 @@ export function getUnversionedPageAssetPaths(): string[] {
   ];
 }
 
-async function removeUnversionedPageAssets(): Promise<void> {
-  await Promise.all(getUnversionedPageAssetPaths().map(file => rm(join(config.dirs.dist, file), { force: true })));
-  await rm(join(config.dirs.dist, "css"), { recursive: true, force: true });
+const generatedPublicPaths = new Set(getUnversionedPageAssetPaths());
+
+function shouldExcludePublicFile(relativePath: string): boolean {
+  return relativePath === "css"
+    || relativePath.startsWith("css/")
+    || generatedPublicPaths.has(relativePath)
+    || relativePath.endsWith(".svg");
 }
 
 async function prepareBuildAssets(): Promise<AssetManifest> {
@@ -354,20 +364,20 @@ async function prepareBuildAssets(): Promise<AssetManifest> {
   const cssAssetsDir = join(assetsDir, "css");
   const jsAssetsDir = join(assetsDir, "js");
   const mermaidAssetsDir = join(assetsDir, "mermaid");
-
-  const stylesheet = await getMinifiedCss();
-  const stylesheetFileName = await emitHashedTextAsset(cssAssetsDir, "site", ".css", stylesheet);
-
   const fontCssDir = join(config.dirs.dist, "fonts", "source-han-serif-cn-vf");
-  const fontCss = await readFileContent(join(config.dirs.public, "fonts", "source-han-serif-cn-vf", "result.css"));
-  const fontCssFileName = await emitHashedTextAsset(fontCssDir, "result", ".css", minifyCss(fontCss, "fonts.css"));
 
-  const katexStylesheetHref = await copyKatexAssets(join(config.dirs.dist, "katex"));
+  const [stylesheetFileName, fontCssFileName, katexStylesheetHref, mermaidRuntimeHref] = await waitForAll([
+    (async () => emitHashedTextAsset(cssAssetsDir, "site", ".css", await getMinifiedCss()))(),
+    (async () => {
+      const fontCss = await readFileContent(join(config.dirs.public, "fonts", "source-han-serif-cn-vf", "result.css"));
+      return emitHashedTextAsset(fontCssDir, "result", ".css", minifyCss(fontCss, "fonts.css"));
+    })(),
+    copyKatexAssets(join(config.dirs.dist, "katex")),
+    prepareMermaidRuntime(mermaidAssetsDir, MERMAID_CACHE_DIR, "/assets/mermaid"),
+    minifySvgFiles(config.dirs.public, config.dirs.dist),
+  ]);
 
-  const scripts: Record<string, string> = {
-    "mermaid-runtime": await prepareMermaidRuntime(mermaidAssetsDir, MERMAID_CACHE_DIR, "/assets/mermaid"),
-  };
-
+  const scripts: Record<string, string> = { "mermaid-runtime": mermaidRuntimeHref };
   const assetManifest = {
     stylesheetHref: `/assets/css/${stylesheetFileName}`,
     fontStylesheetHref: `/fonts/source-han-serif-cn-vf/${fontCssFileName}`,
@@ -375,20 +385,15 @@ async function prepareBuildAssets(): Promise<AssetManifest> {
     scripts,
   } satisfies AssetManifest;
 
-  for (const definition of getClientScriptDefinitions()) {
+  const definitions = getClientScriptDefinitions();
+  const scriptEntries = await waitForAll(definitions.map(async definition => {
     const source = await loadClientScriptSource(definition, assetManifest, config.dirs.components, true);
     const fileName = await emitHashedTextAsset(jsAssetsDir, definition.fileName, ".js", source);
-    scripts[definition.key] = `/assets/js/${fileName}`;
-  }
+    return [definition.key, `/assets/js/${fileName}`] as const;
+  }));
+  for (const [key, href] of scriptEntries) scripts[key] = href;
 
-  await minifySvgFiles(config.dirs.public, config.dirs.dist);
-
-  return {
-    stylesheetHref: `/assets/css/${stylesheetFileName}`,
-    fontStylesheetHref: `/fonts/source-han-serif-cn-vf/${fontCssFileName}`,
-    katexStylesheetHref,
-    scripts,
-  };
+  return assetManifest;
 }
 
 const timer = new PerformanceTimer();
@@ -403,33 +408,41 @@ async function buildIntoCurrentDist(options: BuildOptions = {}): Promise<void> {
   timer.start("setup");
   await validateBuildInputs();
   await ensureDir(config.dirs.dist);
+  const hooks = getComposedHooks();
 
+  let copyTask: Promise<void> = Promise.resolve();
   if (!development) {
     timer.start("copy-public");
-    await copyPublicFiles(config.dirs);
-    await removeUnversionedPageAssets();
-    timer.end("copy-public");
+    copyTask = (async () => {
+      try {
+        await copyPublicFiles(config.dirs, { exclude: shouldExcludePublicFile });
+      } finally {
+        timer.end("copy-public");
+      }
+    })();
   }
 
   timer.start("assets");
-  const assets = await prepareBuildAssets();
-  timer.end("assets");
-
-  const hooks = getComposedHooks();
+  const assetsTask = (async () => {
+    try {
+      return await prepareBuildAssets();
+    } finally {
+      timer.end("assets");
+    }
+  })();
 
   const collectionLayouts = getRequiredLayouts(config.collections);
   const allLayoutNames = ["base", "page", ...collectionLayouts];
-  const layoutEntries = await Promise.all(
+  const layoutsTask = Promise.all(
     allLayoutNames.map(async (name) => {
       const content = await loadLayout(name, config.dirs.layouts);
       return [name, content] as const;
     })
-  );
-  const layoutsMap = Object.fromEntries(layoutEntries);
+  ).then(entries => Object.fromEntries(entries) as Record<string, string>);
 
+  const [assets, layoutsMap] = await waitForAll([assetsTask, layoutsTask, copyTask]);
   const baseLayout = layoutsMap["base"];
   const pageLayout = layoutsMap["page"];
-
   const currentYear = new Date().getFullYear();
   timer.end("setup");
 
@@ -441,34 +454,32 @@ async function buildIntoCurrentDist(options: BuildOptions = {}): Promise<void> {
     await hooks.beforeBuild();
   }
 
-  timer.start("static-pages");
-  await buildStaticPages(config.routes, baseLayout, pageLayout, currentYear, defaultOgImageUrl, assets, hooks);
-  timer.end("static-pages");
-
-  timer.start("collections");
-  const allCollectionOutputs = await buildCollections(
-    config.collections, baseLayout, layoutsMap, currentYear, assets, hooks, timer
+  const staticPagesTask = timed(timer, "static-pages", () =>
+    buildStaticPages(config.routes, baseLayout, pageLayout, currentYear, defaultOgImageUrl, assets, hooks)
   );
-  timer.end("collections");
+  const collectionsTask = timed(timer, "collections", () =>
+    buildCollections(config.collections, baseLayout, layoutsMap, currentYear, assets, hooks, timer)
+  );
+  const page404Task = timed(timer, "404-page", () =>
+    build404Page(baseLayout, pageLayout, currentYear, defaultOgImageUrl, assets, hooks)
+  );
 
-  timer.start("tag-catalog");
-  await generateTagCatalog(allCollectionOutputs);
-  timer.end("tag-catalog");
+  const postCollectionTask = collectionsTask.then(async (allCollectionOutputs) => {
+    const primaryCollection = allCollectionOutputs.find(collection => collection.name === "blog")
+      || allCollectionOutputs[0];
+    const results = await Promise.allSettled([
+      timed(timer, "tag-catalog", () => generateTagCatalog(allCollectionOutputs)),
+      timed(timer, "feeds", () => generateFeeds(primaryCollection, allCollectionOutputs)),
+      timed(timer, "llms", () => generateLlmOutputs(allCollectionOutputs)),
+    ]);
+    const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (failure) throw failure.reason;
+    return allCollectionOutputs;
+  });
 
-  const primaryCollection = allCollectionOutputs.find(collection => collection.name === "blog")
-    || allCollectionOutputs[0];
-
-  timer.start("feeds");
-  await generateFeeds(primaryCollection, allCollectionOutputs);
-  timer.end("feeds");
-
-  timer.start("llms");
-  await generateLlmOutputs(allCollectionOutputs);
-  timer.end("llms");
-
-  timer.start("404-page");
-  await build404Page(baseLayout, pageLayout, currentYear, defaultOgImageUrl, assets, hooks);
-  timer.end("404-page");
+  const buildResults = await Promise.allSettled([staticPagesTask, postCollectionTask, page404Task]);
+  const buildFailure = buildResults.find((result): result is PromiseRejectedResult => result.status === "rejected");
+  if (buildFailure) throw buildFailure.reason;
 
   if (hooks.afterBuild) {
     await hooks.afterBuild();
@@ -516,35 +527,18 @@ async function buildIntoCurrentDist(options: BuildOptions = {}): Promise<void> {
   }
 }
 
-async function collectFiles(root: string, current = root): Promise<string[]> {
-  const entries = await readdir(current, { withFileTypes: true });
-  const files: string[] = [];
-  for (const entry of entries) {
-    const filePath = join(current, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...await collectFiles(root, filePath));
-    } else if (entry.isFile()) {
-      files.push(relative(root, filePath));
-    }
-  }
-  return files;
-}
-
-function normalizeRelativePath(filePath: string): string {
-  return filePath.replaceAll("\\", "/");
-}
-
 function isVersionedAsset(filePath: string): boolean {
-  const normalized = normalizeRelativePath(filePath);
-  return /^assets\/.+\.[a-f0-9]{12}\.(?:css|js)$/.test(normalized)
-    || /^katex\/katex\.[a-f0-9]{12}\.css$/.test(normalized)
-    || /^katex\/fonts\.[a-f0-9]{12}\/.+$/.test(normalized)
-    || /^fonts\/source-han-serif-cn-vf\/result\.[a-f0-9]{12}\.css$/.test(normalized)
+  const normalized = filePath.replaceAll("\\", "/");
+  const hash = `[a-f0-9]{${HASH_LENGTH}}`;
+  return new RegExp(`^assets/(?:.+\\.${hash}\\.(?:css|js|mjs)|mermaid-core-${hash}\\.(?:js|mjs))$`).test(normalized)
+    || new RegExp(`^katex/katex\\.${hash}\\.css$`).test(normalized)
+    || new RegExp(`^katex/fonts\\.${hash}/.+$`).test(normalized)
+    || new RegExp(`^fonts/source-han-serif-cn-vf/result\\.${hash}\\.css$`).test(normalized)
     || /^fonts\/source-han-serif-cn-vf\/[a-f0-9]{32}\.woff2$/.test(normalized);
 }
 
 function isLegacyPageAsset(filePath: string): boolean {
-  const normalized = normalizeRelativePath(filePath);
+  const normalized = filePath.replaceAll("\\", "/");
   return normalized === "js/post-actions.js"
     || normalized === "js/sidenote-connectors.js"
     || normalized === "js/mermaid.min.js"
@@ -579,35 +573,48 @@ async function replaceFileAtomically(sourcePath: string, destinationPath: string
   }
 }
 
+async function filesHaveSameContents(sourcePath: string, destinationPath: string): Promise<boolean> {
+  try {
+    const [sourceInfo, destinationInfo] = await Promise.all([stat(sourcePath), stat(destinationPath)]);
+    if (sourceInfo.size !== destinationInfo.size) return false;
+    const [sourceBytes, destinationBytes] = await Promise.all([
+      Bun.file(sourcePath).arrayBuffer(),
+      Bun.file(destinationPath).arrayBuffer(),
+    ]);
+    return Buffer.compare(new Uint8Array(sourceBytes), new Uint8Array(destinationBytes)) === 0;
+  } catch (err) {
+    if (isENOENT(err)) return false;
+    throw err;
+  }
+}
+
 async function promoteDist(stagingDist: string, liveDist: string): Promise<void> {
   // Keep the live directory in place and replace each file atomically. This
   // avoids the directory-level gap between renaming live and staging away.
   await ensureDir(liveDist);
   const stagedFiles = await collectFiles(stagingDist);
-  stagedFiles.sort((left, right) => {
-    const leftIsHtml = left.endsWith(".html");
-    const rightIsHtml = right.endsWith(".html");
-    return Number(leftIsHtml) - Number(rightIsHtml);
-  });
+  const nonHtmlFiles = stagedFiles.filter(file => !file.endsWith(".html"));
+  const htmlFiles = stagedFiles.filter(file => file.endsWith(".html"));
   const stagedSet = new Set(stagedFiles);
 
-  for (const relativePath of stagedFiles) {
+  const promoteFile = async (relativePath: string): Promise<void> => {
     const destinationPath = join(liveDist, relativePath);
-    if (isVersionedAsset(relativePath) && await Bun.file(destinationPath).exists()) continue;
-    await replaceFileAtomically(
-      join(stagingDist, relativePath),
-      destinationPath
-    );
-  }
+    if (isVersionedAsset(relativePath) && await Bun.file(destinationPath).exists()) return;
+    const sourcePath = join(stagingDist, relativePath);
+    if (await filesHaveSameContents(sourcePath, destinationPath)) return;
+    await replaceFileAtomically(sourcePath, destinationPath);
+  };
 
-  for (const relativePath of await collectFiles(liveDist)) {
-    if (stagedSet.has(relativePath)) continue;
-    // Content-addressed assets from earlier builds are safe to drop: the staged
-    // set already contains everything the current build references.
-    if (isVersionedAsset(relativePath) || !isLegacyPageAsset(relativePath)) {
-      await rm(join(liveDist, relativePath), { force: true });
-    }
-  }
+  // Publish assets before HTML so a browser never sees a new page referencing
+  // an asset that has not been copied yet.
+  await mapLimit(nonHtmlFiles, 8, promoteFile);
+  await mapLimit(htmlFiles, 8, promoteFile);
+
+  const liveFiles = await collectFiles(liveDist);
+  const staleFiles = liveFiles.filter(relativePath =>
+    !stagedSet.has(relativePath) && (isVersionedAsset(relativePath) || !isLegacyPageAsset(relativePath))
+  );
+  await mapLimit(staleFiles, 16, relativePath => rm(join(liveDist, relativePath), { force: true }));
 
   await pruneEmptyDirectories(liveDist);
 }
@@ -619,15 +626,14 @@ async function pruneEmptyDirectories(root: string): Promise<void> {
   } catch {
     return;
   }
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
+  await mapLimit(entries.filter(entry => entry.isDirectory()), 8, async entry => {
     const childPath = join(root, entry.name);
     await pruneEmptyDirectories(childPath);
     const remaining = await readdir(childPath).catch(() => null);
     if (remaining && remaining.length === 0) {
       await rm(childPath, { recursive: true, force: true });
     }
-  }
+  });
 }
 
 function wait(milliseconds: number): Promise<void> {
@@ -740,6 +746,7 @@ async function buildOnce(options: BuildOptions): Promise<void> {
     }
   } finally {
     await releaseBuildLock();
+    await disposeMinifyPool().catch(() => {});
   }
 }
 

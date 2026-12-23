@@ -28,11 +28,11 @@ import { applyMapTransform, createMap, mapPoint, resetMapTransform, updateMap, z
 import { createNode, syncItems, updateNode } from "./node-view.js";
 import { applyPatch } from "./stream-state.js";
 import { apiUrl } from "../../ui/api.js";
+import { requestJson } from "../../ui/request.js";
 
 (() => {
   const tagName = "vps-page";
   if (customElements.get(tagName)) return;
-  const API = apiUrl("/beszel");
 
   class VpsPage extends HTMLElement {
     connectedCallback() {
@@ -265,7 +265,7 @@ import { apiUrl } from "../../ui/api.js";
       if (!this.controller || !this.isConnected || document.hidden) return;
       this.setConnection(this.snapshot ? "Reconnecting…" : "Connecting…");
       if (typeof EventSource !== "function") { void this.loadSnapshot(); return; }
-      const source = new EventSource(`${API}/events`);
+      const source = new EventSource(apiUrl("/beszel/events"));
       this.streamSource = source;
       source.addEventListener("snapshot", event => {
         if (this.streamSource !== source) return;
@@ -316,11 +316,13 @@ import { apiUrl } from "../../ui/api.js";
     async loadSnapshot() {
       const request = new AbortController();
       this.fallbackController = request;
-      const timeout = setTimeout(() => request.abort(), 15000);
       try {
-        const response = await fetch(API, { signal: request.signal, cache: "no-store", credentials: "omit" });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await requestJson("/beszel", {
+          api: true,
+          signal: request.signal,
+          timeout: 15000,
+          credentials: "omit",
+        });
         if (this.fallbackController !== request || !this.isConnected) return;
         this.applySnapshot(data);
         this.snapshot = data;
@@ -331,7 +333,6 @@ import { apiUrl } from "../../ui/api.js";
           notifyError("Failed to load server status.", error);
         }
       } finally {
-        clearTimeout(timeout);
         if (this.fallbackController === request) this.fallbackController = null;
       }
     }

@@ -3,7 +3,7 @@ import { el as element } from "../../ui/dom.js";
 import { formatDateTimeSeconds, HKT_TIME_ZONE } from "../../ui/time.js";
 import { notifyError } from "../../ui/toast.js";
 import { writeName } from "../vps/format.js";
-import { apiUrl } from "../../ui/api.js";
+import { requestJson } from "../../ui/request.js";
 
 (() => {
   const tagName = "smokeping-page";
@@ -11,6 +11,7 @@ import { apiUrl } from "../../ui/api.js";
 
   const SMOKEPING_URL = "https://smokeping.uk";
   const RANGE = "10h";
+  const REQUEST_TIMEOUT = 15000;
   const msFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
   const pctFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
   const axisTimeFormat = new Intl.DateTimeFormat("en-US", {
@@ -181,13 +182,10 @@ import { apiUrl } from "../../ui/api.js";
       if (!this.loaded) this.setMessage("Loading…");
 
       try {
-        const [targetsRes, summaryRes] = await Promise.all([
-          fetch(apiUrl("/smokeping/targets"), { signal: request.signal, cache: "no-store" }),
-          fetch(apiUrl("/smokeping/summary"), { signal: request.signal, cache: "no-store" }),
+        const [manifest, summary] = await Promise.all([
+          requestJson("/smokeping/targets", { api: true, signal: request.signal, timeout: REQUEST_TIMEOUT, label: "Targets" }),
+          requestJson("/smokeping/summary", { api: true, signal: request.signal, timeout: REQUEST_TIMEOUT, label: "Summary" }),
         ]);
-        if (!targetsRes.ok) throw new Error(`Targets HTTP ${targetsRes.status}`);
-        if (!summaryRes.ok) throw new Error(`Summary HTTP ${summaryRes.status}`);
-        const [manifest, summary] = await Promise.all([targetsRes.json(), summaryRes.json()]);
         if (request.signal.aborted || this.controller !== controller) return;
         if (!manifest || !Array.isArray(manifest.targets) || !Array.isArray(manifest.sources)
           || !summary || !Array.isArray(summary.samples)) {
@@ -249,9 +247,12 @@ import { apiUrl } from "../../ui/api.js";
 
         const histories = await Promise.all(chosen.map(async item => {
           const query = new URLSearchParams({ target: item.targetId, sources: item.sourceId, range: RANGE, points: "160" });
-          const res = await fetch(apiUrl(`/smokeping/history?${query}`), { signal: request.signal, cache: "no-store" });
-          if (!res.ok) throw new Error(`History HTTP ${res.status}`);
-          const data = await res.json();
+          const data = await requestJson(`/smokeping/history?${query}`, {
+            api: true,
+            signal: request.signal,
+            timeout: REQUEST_TIMEOUT,
+            label: "History",
+          });
           const series = data?.series?.[0];
           if (!series || !Array.isArray(series.rows)) throw new Error("Invalid SmokePing history response");
           const target = targetMap.get(item.targetId);

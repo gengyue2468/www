@@ -23,9 +23,6 @@
   --admonition-danger: #a33;
 
   /* Compatibility aliases */
-  --bg-color: var(--bg);
-  --text-color: var(--ink);
-  --border-color: var(--border);
   --accent: var(--surface-hover);
 
   /* Radii */

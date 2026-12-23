@@ -1,3 +1,5 @@
+import { notifyError } from "../ui/toast.js";
+
 (() => {
   const tagName = "mermaid-diagram";
   if (customElements.get(tagName)) return;
@@ -70,11 +72,7 @@
       errorBox.textContent = "Diagram could not be rendered: " + message;
       element.append(errorBox);
       console.error("Mermaid rendering error:", error);
-      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
-        window.dispatchEvent(new CustomEvent("site-toast", {
-          detail: { message: "Failed to render diagram.", detail: message, tone: "error" },
-        }));
-      }
+      notifyError("Failed to render diagram.", message);
     });
 
     loading.set(element, promise);

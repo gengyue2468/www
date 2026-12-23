@@ -1,5 +1,6 @@
-import { readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join } from "node:path";
+import { collectFiles } from "./fs.js";
+import { mapLimit } from "./parallel.js";
 import { htmlToPlainText } from "./seo.js";
 
 export type HtmlAuditIssueKind =
@@ -173,43 +174,13 @@ function auditReferences(documents: DocumentInfo[], files: Set<string>): HtmlAud
   return issues;
 }
 
-async function collectHtmlFiles(root: string, current = root): Promise<string[]> {
-  const entries = await readdir(current, { withFileTypes: true });
-  const files: string[] = [];
-  for (const entry of entries) {
-    const filePath = join(current, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...await collectHtmlFiles(root, filePath));
-    } else if (entry.isFile() && entry.name.endsWith(".html")) {
-      files.push(relative(root, filePath).replaceAll("\\", "/"));
-    }
-  }
-  return files;
-}
-
 export async function auditDist(distDir: string): Promise<HtmlAuditIssue[]> {
-  const htmlFiles = await collectHtmlFiles(distDir);
-  const documents = await Promise.all(htmlFiles.map(async file => {
+  const allFiles = await collectFiles(distDir);
+  const htmlFiles = allFiles.filter(file => file.endsWith(".html"));
+  const documents = await mapLimit(htmlFiles, 16, async file => {
     const html = await Bun.file(join(distDir, file)).text();
     return inspectDocument(html, file);
-  }));
-  const files = new Set<string>();
-  const allFiles = await collectAllFiles(distDir);
-  for (const file of allFiles) files.add(file);
+  });
 
-  return [...documents.flatMap(document => document.issues), ...auditReferences(documents, files)];
-}
-
-async function collectAllFiles(root: string, current = root): Promise<string[]> {
-  const entries = await readdir(current, { withFileTypes: true });
-  const files: string[] = [];
-  for (const entry of entries) {
-    const filePath = join(current, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...await collectAllFiles(root, filePath));
-    } else if (entry.isFile()) {
-      files.push(relative(root, filePath).replaceAll("\\", "/"));
-    }
-  }
-  return files;
+  return [...documents.flatMap(document => document.issues), ...auditReferences(documents, new Set(allFiles))];
 }

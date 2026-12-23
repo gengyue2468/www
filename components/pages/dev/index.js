@@ -1,12 +1,11 @@
 import { el as element } from "../../ui/dom.js";
 import { notifyError } from "../../ui/toast.js";
-import { apiUrl } from "../../ui/api.js";
+import { requestJson } from "../../ui/request.js";
 
 (() => {
   const tagName = "dev-page";
   if (customElements.get(tagName)) return;
 
-  const PROJECTS_URL = apiUrl("/dev/projects.json");
   const DEV_ORIGIN = "https://dev.gy.run";
 
   function safeHref(value) {
@@ -120,9 +119,12 @@ import { apiUrl } from "../../ui/api.js";
       this.setMessage("Loading…");
 
       try {
-        const response = await fetch(PROJECTS_URL, { signal: request.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(`Projects HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await requestJson("/dev/projects.json", {
+          api: true,
+          signal: request.signal,
+          timeout: 12000,
+          label: "Projects",
+        });
         if (request.signal.aborted || this.controller !== controller) return;
 
         const groups = normalizeGroups(data);

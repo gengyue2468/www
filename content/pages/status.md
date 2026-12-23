@@ -3,6 +3,8 @@ title: Status
 description: 状态页
 ---
 
+<p class="ui-banner status-intro">推荐移步 <a href="https://status.gy.run" target="_blank" rel="noopener noreferrer">status.gy.run</a> 以获得更加“现代”的体验。</p>
+
 <status-page class="ui-editorial">
   <div class="ui-editorial-main">
   <p class="status-message" data-status-message role="status" aria-live="polite">Loading status…</p>

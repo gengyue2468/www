@@ -4,7 +4,7 @@ import { renderMarkdown } from "../utils/markdown.js";
 import { renderTemplate } from "../utils/template.js";
 import { addSidenoteConnector } from "../extensions/sidenotes.js";
 import { hasMathHtml, mathStylesheet } from "../extensions/math.js";
-import { renderPage, applyHooks, applyAfterHooks } from "../utils/page-render.js";
+import { renderPage, applyHooks, applyAfterHooks, markdownAlternateLink } from "../utils/page-render.js";
 import { injectWebComponentScripts, type BuildHooks } from "../extensions/plugin.js";
 import type { AssetManifest, FrontMatter } from "../types.js";
 import { buildMetaDescription, escapeHtmlText, generateKeywords } from "../utils/seo.js";
@@ -98,7 +98,11 @@ export async function buildPage(
 
   html = addSidenoteConnector(html);
   const commentsEnabled = config.isso.enabled && frontmatter.comment === true;
+  const markdownPath = Object.hasOwn(config.routes, route)
+    ? route === "/" ? "/index.md" : `${route}.md`
+    : null;
   const headLinks = [
+    markdownPath ? markdownAlternateLink(markdownPath) : "",
     hasMathHtml(html) ? mathStylesheet(assets.katexStylesheetHref) : "",
     route === "/" ? '<link rel="preconnect" href="https://api.gy.run" />' : "",
   ].filter(Boolean).join("\n    ");

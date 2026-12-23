@@ -2,7 +2,7 @@ import { join } from "path";
 import { rename, rm } from "fs/promises";
 import { ensureDir } from "./fs.js";
 
-const HASH_LENGTH = 12;
+export const HASH_LENGTH = 12;
 
 export function contentHash(content: string): string {
   const hasher = new Bun.CryptoHasher("sha256");

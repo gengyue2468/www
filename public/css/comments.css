@@ -6,7 +6,6 @@
   --isso-accent: color-mix(in srgb, var(--ink) 78%, transparent);
   --isso-accent-soft: var(--surface-hover);
   --isso-code-surface: var(--surface-code);
-  --isso-target-fade-background-color: var(--surface-hover);
 }
 
 .post-comments {
@@ -172,6 +171,7 @@
 }
 
 #isso-thread .isso-input-wrapper {
+  position: relative;
   flex: 1 1 0;
   order: 0;
   min-width: 0;
@@ -193,10 +193,6 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-#isso-thread .isso-input-wrapper {
-  position: relative;
 }
 
 #isso-thread .isso-input-wrapper input {

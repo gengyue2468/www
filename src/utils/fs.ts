@@ -1,7 +1,8 @@
 import { mkdir, readdir } from "fs/promises";
-import { join } from "path";
+import { dirname, join } from "path";
 import type { DirsConfig } from "../types.js";
 import { AppError, ErrorCode, isENOENT } from "./errors.js";
+import { mapLimit } from "./parallel.js";
 
 export async function ensureDir(dir: string): Promise<void> {
   await mkdir(dir, { recursive: true });
@@ -9,7 +10,7 @@ export async function ensureDir(dir: string): Promise<void> {
 
 export async function copyDirectory(src: string, dest: string): Promise<void> {
   await ensureDir(dest);
-  
+
   let entries;
   try {
     entries = await readdir(src, { withFileTypes: true });
@@ -33,25 +34,28 @@ export async function copyDirectory(src: string, dest: string): Promise<void> {
     }
   }
 
-  await Promise.all(
-    files.map(async ({ src: srcPath, dest: destPath }) => {
-      try {
-        await Bun.write(destPath, Bun.file(srcPath));
-      } catch (err) {
-        throw AppError.fromError(err, ErrorCode.FILE_WRITE_ERROR, { src: srcPath, dest: destPath });
-      }
-    })
-  );
+  await mapLimit(files, 16, async ({ src: srcPath, dest: destPath }) => {
+    try {
+      await Bun.write(destPath, Bun.file(srcPath));
+    } catch (err) {
+      throw AppError.fromError(err, ErrorCode.FILE_WRITE_ERROR, { src: srcPath, dest: destPath });
+    }
+  });
 
-  await Promise.all(dirs.map(({ src: s, dest: d }) => copyDirectory(s, d)));
+  await mapLimit(dirs, 8, ({ src: s, dest: d }) => copyDirectory(s, d));
 }
 
-export async function copyPublicFiles(dirs: DirsConfig): Promise<void> {
+export interface CopyPublicOptions {
+  /** Receives normalized POSIX paths relative to the public directory. */
+  exclude?: (relativePath: string) => boolean;
+  concurrency?: number;
+}
+
+export async function copyPublicFiles(dirs: DirsConfig, options: CopyPublicOptions = {}): Promise<void> {
   const { public: publicDir, dist } = dirs;
 
-  let entries;
   try {
-    entries = await readdir(publicDir, { withFileTypes: true });
+    await readdir(publicDir);
   } catch (err) {
     if (isENOENT(err)) {
       throw new AppError(`Public directory not found: ${publicDir}`, ErrorCode.FILE_NOT_FOUND, { dir: publicDir });
@@ -59,25 +63,61 @@ export async function copyPublicFiles(dirs: DirsConfig): Promise<void> {
     throw AppError.fromError(err, ErrorCode.FILE_READ_ERROR, { dir: publicDir });
   }
 
-  await Promise.all(
-    entries.map(async (entry) => {
-      const srcPath = join(publicDir, entry.name);
-      const destPath = join(dist, entry.name);
+  const excluded = options.exclude;
+  const files: Array<{ src: string; dest: string }> = [];
+  const directories = new Set<string>([dist]);
 
+  const visit = async (sourceDir: string, destinationDir: string, prefix: string): Promise<void> => {
+    let entries;
+    try {
+      entries = await readdir(sourceDir, { withFileTypes: true });
+    } catch (err) {
+      throw AppError.fromError(err, ErrorCode.FILE_READ_ERROR, { dir: sourceDir });
+    }
+    await mapLimit(entries, 16, async entry => {
+      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (excluded?.(relativePath)) return;
+      const srcPath = join(sourceDir, entry.name);
+      const destPath = join(destinationDir, entry.name);
       if (entry.isDirectory()) {
-        await ensureDir(destPath);
-        await copyDirectory(srcPath, destPath);
+        directories.add(destPath);
+        await visit(srcPath, destPath, relativePath);
       } else if (entry.isFile()) {
-        try {
-          await Bun.write(destPath, Bun.file(srcPath));
-        } catch (err) {
-          throw AppError.fromError(err, ErrorCode.FILE_WRITE_ERROR, { src: srcPath, dest: destPath });
-        }
+        files.push({ src: srcPath, dest: destPath });
       } else {
         throw new AppError(`Unsupported filesystem entry: ${srcPath}`, ErrorCode.FILE_READ_ERROR, { src: srcPath });
       }
-    })
-  );
+    });
+  };
+
+  await visit(publicDir, dist, "");
+  await Promise.all([...directories].map(directory => ensureDir(directory)));
+  await mapLimit(files, options.concurrency ?? 16, async ({ src: srcPath, dest: destPath }) => {
+    try {
+      await ensureDir(dirname(destPath));
+      await Bun.write(destPath, Bun.file(srcPath));
+    } catch (err) {
+      throw AppError.fromError(err, ErrorCode.FILE_WRITE_ERROR, { src: srcPath, dest: destPath });
+    }
+  });
+}
+
+/** Recursively list files with normalized POSIX relative paths in stable order. */
+export async function collectFiles(root: string): Promise<string[]> {
+  const files: string[] = [];
+  const visit = async (directory: string, prefix: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    await mapLimit(entries, 8, async entry => {
+      const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        await visit(join(directory, entry.name), relativePath);
+      } else if (entry.isFile()) {
+        files.push(relativePath);
+      }
+    });
+  };
+  await visit(root, "");
+  return files.sort();
 }
 
 export async function loadLayout(layoutName: string, layoutsDir: string): Promise<string> {

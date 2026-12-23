@@ -8,7 +8,7 @@ import { formatDate } from "../utils/date.js";
 import { addSidenoteConnector } from "../extensions/sidenotes.js";
 import { generateIssoCommentsHTML } from "../extensions/comments.js";
 import { hasMathHtml, mathStylesheet } from "../extensions/math.js";
-import { renderPage, applyHooks, applyAfterHooks } from "../utils/page-render.js";
+import { renderPage, applyHooks, applyAfterHooks, markdownAlternateLink } from "../utils/page-render.js";
 import { injectWebComponentScripts, type BuildHooks } from "../extensions/plugin.js";
 import { buildMetaDescription, escapeHtmlAttr, escapeHtmlText, generateKeywords } from "../utils/seo.js";
 import { assertSafePathSegment, joinUrlPath } from "../utils/url.js";
@@ -289,11 +289,14 @@ async function buildPostPages(
     if (prevPost) headLinkParts.push(`<link rel="prev" href="${postPath(urlPrefix, prevPost.slug)}" />`);
     if (nextPost) headLinkParts.push(`<link rel="next" href="${postPath(urlPrefix, nextPost.slug)}" />`);
 
+    const markdownPath = `${postPath(urlPrefix, post.slug)}.md`;
+    const markdownLink = markdownAlternateLink(markdownPath);
+    if (markdownLink) headLinkParts.push(markdownLink);
+
     const postTagsHtml = coll.tags ? generatePostTagsHTML(post.tags, urlPrefix) : "";
     const dateClass = formattedDate ? "" : " hidden";
     const plainText = html.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
-    const wordCount = `${plainText.length} 字`;
-    const markdownPath = `${postPath(urlPrefix, post.slug)}.md`;
+    const wordCount = `${plainText.length} ?`;
     const commentsEnabled = config.isso.enabled && frontmatter.comment === true;
     const sourceMdLink = config.llms?.enabled
       ? generatePostActionsHTML(

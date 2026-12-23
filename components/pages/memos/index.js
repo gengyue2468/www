@@ -2,7 +2,7 @@ import "../../content/image-viewer.js";
 import "../../content/code-block.js";
 import { notifyError } from "../../ui/toast.js";
 import { renderMemo } from "./markdown.js";
-import { apiUrl } from "../../ui/api.js";
+import { requestJson } from "../../ui/request.js";
 import {
   fitTagList,
   formatCalendarDate,
@@ -21,6 +21,7 @@ import {
 (() => {
   const tagName = "memos-feed";
   if (customElements.get(tagName)) return;
+  const REQUEST_TIMEOUT = 12000;
 
   class MemosFeed extends HTMLElement {
     connectedCallback() {
@@ -191,9 +192,12 @@ import {
       this.tagsMessage.textContent = "Loading tags…";
       this.tagsRetry.hidden = true;
       try {
-        const response = await fetch(apiUrl("/memos/tags"), { signal: request.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(`Tags HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await requestJson("/memos/tags", {
+          api: true,
+          signal: request.signal,
+          timeout: REQUEST_TIMEOUT,
+          label: "Tags",
+        });
         if (request.signal.aborted || this.tagsRequestController !== request) return;
         if (!Array.isArray(data?.tags)) throw new Error("Invalid tags response");
         const { count, topNodes, allNodes } = renderTagItems(data.tags);
@@ -270,9 +274,12 @@ import {
       this.renderCalendar();
       try {
         const query = new URLSearchParams({ month, timeZone: this.timeZone });
-        const response = await fetch(apiUrl(`/memos/calendar?${query}`), { signal: request.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(`Calendar HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await requestJson(`/memos/calendar?${query}`, {
+          api: true,
+          signal: request.signal,
+          timeout: REQUEST_TIMEOUT,
+          label: "Calendar",
+        });
         if (request.signal.aborted || requestId !== this.calendarRequestId) return;
         if (!data || data.month !== month || !data.days || typeof data.days !== "object") throw new Error("Invalid calendar response");
         const days = {};
@@ -383,7 +390,6 @@ import {
       const request = new AbortController();
       const abort = () => request.abort();
       controller.signal.addEventListener("abort", abort, { once: true });
-      const timeout = setTimeout(abort, 12000);
       const token = this.nextPageToken || "";
       const retryFocused = document.activeElement === this.button;
       this.loading = true;
@@ -401,9 +407,12 @@ import {
           query.set("timeZone", this.timeZone);
         }
         if (token) query.set("token", token);
-        const response = await fetch(apiUrl(`/memos${query.toString() ? `?${query}` : ""}`), { signal: request.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(`Memos HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await requestJson(`/memos${query.toString() ? `?${query}` : ""}`, {
+          api: true,
+          signal: request.signal,
+          timeout: REQUEST_TIMEOUT,
+          label: "Memos",
+        });
         if (!Array.isArray(data?.memos)) throw new Error("Invalid memos response");
         if (controller.signal.aborted || request.signal.aborted || generation !== this.feedGeneration) return;
         const entries = [];
@@ -430,7 +439,6 @@ import {
         this.button.textContent = "Retry";
         notifyError(this.loaded ? "Failed to load more memos." : "Failed to load memos.", error);
       } finally {
-        clearTimeout(timeout);
         controller.signal.removeEventListener("abort", abort);
         if (this.requestController === request) this.requestController = null;
         if (this.controller === controller && generation === this.feedGeneration) {

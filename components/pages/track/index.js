@@ -2,13 +2,15 @@ import { MarqueeController, createMarquee } from "../../ui/marquee.js";
 import { el } from "../../ui/dom.js";
 import { notifyError } from "../../ui/toast.js";
 import { formatShortDateTime } from "../../ui/time.js";
-import { apiUrl } from "../../ui/api.js";
+import { fnv1a } from "../../ui/hash.js";
+import { requestJson } from "../../ui/request.js";
 
 (() => {
   const tagName = "track-page";
   if (customElements.get(tagName)) return;
 
   const pageSize = 20;
+  const REQUEST_TIMEOUT = 12000;
   const safeImage = value => {
     if (typeof value !== "string" || !value.trim()) return null;
     try {
@@ -17,11 +19,7 @@ import { apiUrl } from "../../ui/api.js";
     } catch { return null; }
   };
   const trackKey = (track, index) => `${track?.trackId || track?.name || "track"}:${track?.playedAt || "unknown"}:${index}`;
-  const hashKey = value => {
-    let hash = 2166136261;
-    for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
-    return hash >>> 0;
-  };
+  const hashKey = value => fnv1a(value);
 
   class TrackPage extends HTMLElement {
     connectedCallback() {
@@ -93,9 +91,12 @@ import { apiUrl } from "../../ui/api.js";
       try {
         const query = new URLSearchParams({ limit: String(pageSize) });
         if (this.before != null) query.set("before", String(this.before));
-        const response = await fetch(apiUrl(`/spotify/recent?${query}`), { signal: request.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(`Recent tracks HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await requestJson(`/spotify/recent?${query}`, {
+          api: true,
+          signal: request.signal,
+          timeout: REQUEST_TIMEOUT,
+          label: "Recent tracks",
+        });
         if (request.signal.aborted || this.controller !== controller) return;
         if (!data || !Array.isArray(data.tracks)) throw new Error("Invalid recent tracks response");
 

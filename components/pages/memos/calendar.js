@@ -1,4 +1,5 @@
 import { el as element } from "../../ui/dom.js";
+import { fnv1a } from "../../ui/hash.js";
 import { HKT_TIME_ZONE } from "../../ui/time.js";
 
 const calendarMonthFormatter = new Intl.DateTimeFormat("en-US", {
@@ -105,12 +106,7 @@ export function renderCalendarGrid(grid, { month, days, selectedDate, signal, on
 }
 
 export function renderTagItems(rawTags) {
-  const hash = name => {
-    let value = 2166136261;
-    for (const char of name) value = Math.imul(value ^ char.codePointAt(0), 16777619);
-    return value >>> 0;
-  };
-  const compare = (a, b) => hash(a.name) - hash(b.name) || a.name.localeCompare(b.name);
+  const compare = (a, b) => fnv1a(a.name) - fnv1a(b.name) || a.name.localeCompare(b.name);
   const tags = rawTags.filter(tag => typeof tag?.name === "string" && tag.name.trim() && Number.isInteger(tag.count) && tag.count > 0);
   const top = [...tags].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 32).sort(compare);
   tags.sort(compare);

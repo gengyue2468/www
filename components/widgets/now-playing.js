@@ -1,7 +1,7 @@
 import { MarqueeController } from "../ui/marquee.js";
 import { notifyError } from "../ui/toast.js";
 import { formatDateTime } from "../ui/time.js";
-import { apiUrl } from "../ui/api.js";
+import { parseRetryAfter, requestJson } from "../ui/request.js";
 
 const COMPONENT_TAG = "now-playing-card";
 
@@ -485,34 +485,14 @@ const COMPONENT_TEMPLATE = `
       boundary.attempts++;
     }
 
-    const controller = new AbortController();
-    let timedOut = false;
     let rateLimited = false;
     let nextInterval = offlineInterval;
-    const timeout = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, 8000);
 
-    pendingRequest = fetch(apiUrl("/spotify/now"), {
-      cache: "no-store",
-      signal: controller.signal,
+    pendingRequest = requestJson("/spotify/now", {
+      api: true,
+      timeout: 8000,
+      label: "Spotify",
     })
-      .then(async (response) => {
-        if (response.status === 429) {
-          rateLimited = true;
-          const header = response.headers.get("Retry-After");
-          const body = header?.trim() ? null : await response.json().catch(() => null);
-          const retryAfter = header?.trim() || body?.retryAfter;
-          const seconds = retryAfter == null || retryAfter === "" ? NaN : Number(retryAfter);
-          const deadline = Number.isFinite(seconds) ? Date.now() + seconds * 1000 : Date.parse(retryAfter);
-          nextInterval = Number.isFinite(deadline) ? Math.max(1000, deadline - Date.now()) : errorBaseInterval;
-          retryNotBefore = Date.now() + nextInterval;
-        }
-        if (!response.ok) throw new Error(`Spotify HTTP ${response.status}`);
-        if (response.status === 204) return null;
-        return response.json();
-      })
       .then((track) => {
         if (track == null || (typeof track === "object" && !track.name)) {
           latestTrack = null;
@@ -555,11 +535,23 @@ const COMPONENT_TEMPLATE = `
         notify();
       })
       .catch((error) => {
+        if (error?.status === 429) {
+          rateLimited = true;
+          const now = Date.now();
+          const header = error.headers?.get?.("Retry-After");
+          const retryAfter = header?.trim()
+            ? header
+            : error.data && typeof error.data === "object" ? error.data.retryAfter : null;
+          const delay = parseRetryAfter(retryAfter == null ? "" : String(retryAfter), now);
+          nextInterval = delay == null ? errorBaseInterval : Math.max(1000, delay);
+          retryNotBefore = now + nextInterval;
+        }
         if (!rateLimited) {
           failures = Math.min(failures + 1, 3);
           nextInterval = Math.min(maxErrorInterval, errorBaseInterval * 1.5 ** (failures - 1));
         }
-        if (!hasSuccessfulResult && (!controller.signal.aborted || timedOut)) {
+        const timedOut = error?.name === "TimeoutError";
+        if (!hasSuccessfulResult) {
           if (failures === 1 || rateLimited) {
             notifyError("Failed to load now playing.", timedOut ? "Request timed out" : error);
           }
@@ -568,7 +560,6 @@ const COMPONENT_TEMPLATE = `
         }
       })
       .finally(() => {
-        clearTimeout(timeout);
         pendingRequest = null;
         schedule(nextInterval);
       });

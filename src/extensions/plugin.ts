@@ -30,7 +30,7 @@ export interface ClientScriptDefinition {
   key: string;
   fileName: string;
   source?: (assets: AssetManifest) => string | Promise<string>;
-  /** JavaScript source file, relative to the public directory. */
+  /** JavaScript source file, relative to the components directory. */
   sourcePath?: string;
   /** Inject build-time configuration before hashing and emitting the script. */
   transform?: (source: string, assets: AssetManifest) => string | Promise<string>;

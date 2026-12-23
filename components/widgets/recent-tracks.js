@@ -1,8 +1,11 @@
-import { apiUrl } from "../ui/api.js";
+import { formatDateTime } from "../ui/time.js";
+import { notifyError } from "../ui/toast.js";
+import { requestJson } from "../ui/request.js";
 
 (() => {
   const tagName = "recent-tracks-loader";
   if (customElements.get(tagName)) return;
+  const REQUEST_TIMEOUT = 15000;
 
   class RecentTracksLoader extends HTMLElement {
     connectedCallback() {
@@ -24,13 +27,12 @@ import { apiUrl } from "../ui/api.js";
 
     async load(signal) {
       try {
-        const response = await fetch(apiUrl("/lastfm/recent"), {
-          cache: "no-store",
+        const tracks = await requestJson("/lastfm/recent", {
+          api: true,
           signal,
+          timeout: REQUEST_TIMEOUT,
+          label: "Recent tracks request failed",
         });
-        if (!response.ok) throw new Error("Recent tracks request failed");
-
-        const tracks = await response.json();
         if (!Array.isArray(tracks) || tracks.length === 0) {
           this.showMessage("No recent tracks.");
           return;
@@ -40,12 +42,7 @@ import { apiUrl } from "../ui/api.js";
       } catch (error) {
         if (error?.name !== "AbortError") {
           this.showMessage("Recent tracks could not be loaded.");
-          if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
-            const detail = error instanceof Error ? error.message : String(error || "");
-            window.dispatchEvent(new CustomEvent("site-toast", {
-              detail: { message: "Failed to load recent tracks.", detail, tone: "error" },
-            }));
-          }
+          notifyError("Failed to load recent tracks.", error);
         }
       }
     }
@@ -91,16 +88,7 @@ import { apiUrl } from "../ui/api.js";
           const date = new Date(track.playedAt * 1000);
           const time = document.createElement("time");
           time.dateTime = date.toISOString();
-          const formatted = new Intl.DateTimeFormat("en-US", {
-            timeZone: "Asia/Hong_Kong",
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-            hourCycle: "h23",
-          }).format(date);
-          time.textContent = `${formatted} HKT`;
+          time.textContent = formatDateTime(date);
           playedCell.append(time);
         } else {
           playedCell.textContent = "—";

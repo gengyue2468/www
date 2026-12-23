@@ -9,6 +9,11 @@ import { externalLinksNewTab } from "./html.js";
 
 export type JsonLdInput = Omit<JsonLdOptions, "siteName" | "authorName" | "siteUrl">;
 
+export function markdownAlternateLink(path: string): string {
+  if (!config.llms?.enabled) return "";
+  return `<link rel="alternate" type="text/markdown" href="${escapeHtmlAttr(path)}" />`;
+}
+
 export interface RenderPageOptions {
   route: string;
   title: string;

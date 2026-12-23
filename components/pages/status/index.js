@@ -1,12 +1,43 @@
 import { bindDropdownChoices, el as element } from "../../ui/dom.js";
 import { MarqueeController } from "../../ui/marquee.js";
 import { notifyError } from "../../ui/toast.js";
-import { apiUrl } from "../../ui/api.js";
+import { HttpError, apiJson } from "../../ui/request.js";
 import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from "./render.js";
 
 (() => {
   const tagName = "status-page";
   if (customElements.get(tagName)) return;
+
+  const DEFAULT_REFRESH_INTERVAL = 60000;
+  const MIN_REFRESH_INTERVAL = 1000;
+  const MAX_REFRESH_INTERVAL = 2_147_483_647;
+  const REQUEST_TIMEOUT = 12000;
+
+  function parseInterval(value) {
+    if (typeof value === "number") return Number.isFinite(value) ? value : NaN;
+    if (typeof value !== "string") return NaN;
+    const text = value.trim().toLowerCase();
+    if (!text) return NaN;
+    if (/^\d+(?:\.\d+)?$/.test(text)) return Number(text);
+    const units = { ms: 1, s: 1000, m: 60000, h: 3600000 };
+    let total = 0;
+    let consumed = 0;
+    for (const match of text.matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h)/g)) {
+      if (match.index !== consumed) return NaN;
+      total += Number(match[1]) * units[match[2]];
+      consumed += match[0].length;
+    }
+    return consumed > 0 && consumed === text.length ? total : NaN;
+  }
+
+  function normalizeRefreshInterval(value) {
+    let interval = parseInterval(value);
+    if (!Number.isFinite(interval) || interval <= 0) return DEFAULT_REFRESH_INTERVAL;
+    // Accept seconds (e.g. 30) or milliseconds (e.g. 30000).
+    const explicitUnit = typeof value === "string" && /[a-z]/i.test(value);
+    if (!explicitUnit && interval < 1000) interval *= 1000;
+    return Math.min(MAX_REFRESH_INTERVAL, Math.max(MIN_REFRESH_INTERVAL, Math.round(interval)));
+  }
 
   const nameOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
   const sortChoices = [["default", "Default"], ["name-asc", "Name A–Z"], ["name-desc", "Name Z–A"],
@@ -82,12 +113,13 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
 
     scheduleRefresh() {
       clearTimeout(this.refreshTimer);
-      this.refreshTimer = setTimeout(() => { void this.load(); }, 60000);
+      const delay = this.refreshInterval || DEFAULT_REFRESH_INTERVAL;
+      this.refreshTimer = setTimeout(() => { void this.load({ incidents: false }); }, delay);
     }
 
-    async load() {
+    async load({ incidents = true } = {}) {
       if (this.loading || !this.controller) return;
-      void this.loadIncidents();
+      if (incidents) void this.loadIncidents();
       const controller = this.controller;
       const request = new AbortController();
       const abort = () => request.abort();
@@ -98,12 +130,15 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       if (!this.loaded) this.setMessage("Loading status…");
 
       try {
-        const response = await fetch(apiUrl("/gatus/status"), { signal: request.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(`Status HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await apiJson("/gatus/status", {
+          signal: request.signal,
+          timeout: REQUEST_TIMEOUT,
+          label: "Status",
+        });
         if (request.signal.aborted || this.controller !== controller) return;
         if (!data || !Array.isArray(data.publicGroupList) || !data.summary || !data.overall) throw new Error("Invalid status response");
         this.data = data;
+        this.refreshInterval = normalizeRefreshInterval(data.autoRefreshInterval);
         this.render(data);
         if (this.updated) {
           const time = element("time", "", formatShortDateTime(new Date()));
@@ -214,13 +249,11 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       if (!this.incidentLoaded || pageIndex !== null) this.historyMessage.textContent = "Loading announcements…";
       try {
         const query = cursor === null ? "" : `?${new URLSearchParams({ cursor })}`;
-        const response = await fetch(apiUrl(`/gatus/incident${query}`), { signal: request.signal, cache: "no-store" });
-        if (cursor !== null && (response.status === 400 || response.status === 409)) {
-          restart = true;
-          return;
-        }
-        if (!response.ok) throw new Error(`Announcements HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await apiJson(`/gatus/incident${query}`, {
+          signal: request.signal,
+          timeout: REQUEST_TIMEOUT,
+          label: "Announcements",
+        });
         if (request.signal.aborted || this.controller !== controller) return;
         if (!data || !Array.isArray(data.current) || !Array.isArray(data.history) || typeof data.hasMore !== "boolean" ||
             (data.hasMore && (typeof data.nextCursor !== "string" || !data.nextCursor || data.nextCursor === cursor))) throw new Error("Invalid announcement response");
@@ -238,6 +271,10 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
         this.renderIncidents();
       } catch (error) {
         if (request.signal.aborted || this.controller !== controller) return;
+        if (cursor !== null && error instanceof HttpError && (error.status === 400 || error.status === 409)) {
+          restart = true;
+          return;
+        }
         this.incidentRetryCursor = cursor;
         this.incidentRetryPage = pageIndex;
         this.historyMessage.textContent = this.incidentLoaded ? "Could not update announcements. Showing available results." : "Announcements unavailable.";

@@ -221,12 +221,14 @@ memos-feed {
   opacity: 0.55;
 }
 
-.memos-status { margin-block: 1.5rem; }
+.memos-status, .track-message { margin-block: 1.5rem; }
 .memos-controls { margin-block: 2rem; }
-.memos-sentinel { height: 1px; }
+.memos-sentinel, .track-sentinel { height: 1px; }
 .memos-controls:has(button[hidden]),
 .memos-sentinel[hidden],
-.memos-status[hidden] { display: none; }
+.memos-status[hidden],
+.track-message[hidden],
+.track-sentinel[hidden] { display: none; }
 
 @media (max-width: 760px) {
   .memos-calendar { display: none; }
@@ -252,7 +254,6 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .status-incident-header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75em; }
 .status-announcement-header { display: flow-root; }
 .status-announcement-header .status-incident-style { float: right; margin-left: 0.75em; }
-.status-incident-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: inherit; font-weight: 400; }
 .status-incident-style { flex: none; opacity: 0.6; font-style: italic; }
 .status-incident-content { margin: 0.35rem 0; font: inherit; overflow-wrap: anywhere; }
 .status-incident-content > :first-child { margin-top: 0; }
@@ -274,7 +275,6 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .status-incident-content pre { max-width: 100%; overflow-x: auto; }
 .status-incident-meta { margin-top: 0.4rem; opacity: 0.6; font-style: italic; }
 .status-incident-meta > span { display: flex; align-items: baseline; gap: 0.35em; }
-.status-incident-meta-label { flex: none; }
 .status-incident-meta-time { flex: 1 1 auto; min-width: 0; }
 .status-history-message { margin: 0.7rem 0; opacity: 0.6; font-style: italic; }
 .status-history-message:empty { display: none; }
@@ -328,7 +328,9 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .status-updated { margin-top: 2.8rem; font-size: inherit; opacity: 0.6; }
 .status-service-message { margin: 0.4rem 0 0; }
 .status-message { margin: 1.5rem 0; }
-.status-retry { margin-top: 0.5rem; }
+.status-retry,
+.smokeping-retry,
+.dev-retry { margin-top: 0.5rem; }
 
 @media (max-width: 760px) {
   .status-history { margin-top: 2.8rem; }
@@ -344,11 +346,11 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .vps-map[hidden],
 .vps-empty[hidden],
 .vps-node[hidden],
-.vps-details[hidden],
-.vps-details-content [hidden],
 .vps-table-note[hidden] { display: none; }
 .vps-fleet-section + .vps-fleet-section { margin-top: 1.25rem; }
-.vps-fleet h2 { margin: 0 0 0.5rem; font: inherit; font-style: italic; opacity: 0.6; }
+.vps-fleet h2,
+.smokeping-aside-heading,
+.dev-aside-heading { margin: 0 0 0.5rem; font: inherit; font-style: italic; opacity: 0.6; }
 .vps-fleet dl { margin: 0; font: inherit; }
 .vps-fleet dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
 .vps-fleet dt { flex: none; }
@@ -786,11 +788,6 @@ track-page {
   font-size: 1rem;
 }
 
-.track-message { margin-block: 1.5rem; }
-.track-message[hidden],
-.track-sentinel[hidden] { display: none; }
-.track-sentinel { height: 1px; }
-
 @media (max-width: 1080px) {
   .track-list {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -835,11 +832,14 @@ track-page {
 smokeping-page {
   overflow-wrap: anywhere;
 }
+.status-intro,
 .smokeping-intro,
-.vps-intro {
+.vps-intro,
+.dev-intro {
   margin: 0 0 1.4rem;
 }
-.smokeping-message {
+.smokeping-message,
+.dev-message {
   margin: 1.4rem 0;
   font-style: italic;
   opacity: 0.6;
@@ -848,7 +848,10 @@ smokeping-page {
 .smokeping-updated[hidden],
 .smokeping-retry[hidden],
 .smokeping-stats[hidden],
-.smokeping-probes[hidden] {
+.smokeping-probes[hidden],
+.dev-message[hidden],
+.dev-retry[hidden],
+.dev-stats[hidden] {
   display: none;
 }
 .smokeping-section {
@@ -939,32 +942,28 @@ smokeping-page {
   font-style: italic;
   opacity: 0.6;
 }
-.smokeping-retry {
-  margin-top: 0.5rem;
-}
-.smokeping-aside-heading {
-  margin: 0 0 0.5rem;
-  font: inherit;
-  font-style: italic;
-  opacity: 0.6;
-}
-.smokeping-stats dl {
+.smokeping-stats dl,
+.dev-stats dl {
   margin: 0;
 }
-.smokeping-stats dl > div {
+.smokeping-stats dl > div,
+.dev-stats dl > div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 0.75rem;
 }
-.smokeping-stats dl > div + div {
+.smokeping-stats dl > div + div,
+.dev-stats dl > div + div {
   margin-top: 0.3rem;
 }
-.smokeping-stats dt {
+.smokeping-stats dt,
+.dev-stats dt {
   font-style: italic;
   opacity: 0.6;
 }
-.smokeping-stats dd {
+.smokeping-stats dd,
+.dev-stats dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -1004,19 +1003,6 @@ smokeping-page {
 dev-page {
   overflow-wrap: anywhere;
 }
-.dev-intro {
-  margin: 0 0 1.4rem;
-}
-.dev-message {
-  margin: 1.4rem 0;
-  font-style: italic;
-  opacity: 0.6;
-}
-.dev-message[hidden],
-.dev-retry[hidden],
-.dev-stats[hidden] {
-  display: none;
-}
 .dev-group {
   margin-top: 2rem;
 }
@@ -1031,37 +1017,8 @@ dev-page {
   font-style: italic;
   opacity: 0.6;
 }
-.dev-retry {
-  margin-top: 0.5rem;
-}
-.dev-aside-heading {
-  margin: 0 0 0.5rem;
-  font: inherit;
-  font-style: italic;
-  opacity: 0.6;
-}
 .dev-stats {
   margin-bottom: 1.5rem;
-}
-.dev-stats dl {
-  margin: 0;
-}
-.dev-stats dl > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.75rem;
-}
-.dev-stats dl > div + div {
-  margin-top: 0.3rem;
-}
-.dev-stats dt {
-  font-style: italic;
-  opacity: 0.6;
-}
-.dev-stats dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
 }
 .dev-external {
   margin: 0;

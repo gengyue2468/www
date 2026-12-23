@@ -1,3 +1,6 @@
+import { notifyError } from "../ui/toast.js";
+import { requestText } from "../ui/request.js";
+
 (() => {
   const tagName = "post-actions";
   if (customElements.get(tagName)) return;
@@ -31,9 +34,11 @@
       try {
         let text = link.href;
         if (isMarkdown) {
-          const response = await fetch(link.href);
-          if (!response.ok) throw new Error(`Markdown request failed: ${response.status}`);
-          text = await response.text();
+          text = await requestText(link.href, {
+            cache: "default",
+            timeout: 15000,
+            label: "Markdown request failed",
+          });
         }
 
         await navigator.clipboard.writeText(text);
@@ -43,12 +48,7 @@
           link.textContent = originalText;
         }, 1600);
       } catch (error) {
-        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
-          const detail = error instanceof Error ? error.message : String(error || "");
-          window.dispatchEvent(new CustomEvent("site-toast", {
-            detail: { message: isMarkdown ? "Failed to copy Markdown." : "Failed to copy URL.", detail, tone: "error" },
-          }));
-        }
+        notifyError(isMarkdown ? "Failed to copy Markdown." : "Failed to copy URL.", error);
         if (isMarkdown) window.location.href = link.href;
       }
     }

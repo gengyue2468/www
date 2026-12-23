@@ -1,3 +1,5 @@
+import { notifyError } from "../ui/toast.js";
+
 (() => {
   const tagName = "code-block";
   if (customElements.get(tagName)) return;
@@ -47,12 +49,7 @@
         this.button.title = "复制失败，请手动选择代码";
         this.button.setAttribute("aria-label", this.button.title);
         this.status.textContent = this.button.title;
-        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
-          const detail = error instanceof Error ? error.message : String(error || "");
-          window.dispatchEvent(new CustomEvent("site-toast", {
-            detail: { message: "Failed to copy code.", detail, tone: "error" },
-          }));
-        }
+        notifyError("Failed to copy code.", error);
       } finally {
         if (controller === this.controller) {
           this.copying = false;

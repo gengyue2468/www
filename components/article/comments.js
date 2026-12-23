@@ -1,4 +1,5 @@
 import { apiUrl } from "../ui/api.js";
+import { notifyError } from "../ui/toast.js";
 
 (() => {
   const tagName = "isso-comments";
@@ -7,16 +8,6 @@ import { apiUrl } from "../ui/api.js";
   const scripts = new Map();
   let pendingSubmission = null;
   let transportInstalled = false;
-
-  function notifyError(message, rawError) {
-    if (typeof window === "undefined" || typeof window.dispatchEvent !== "function" || typeof CustomEvent !== "function") return;
-    const raw = typeof rawError === "string" ? rawError.trim() : rawError instanceof Error ? (rawError.message || rawError.name || "").trim() : "";
-    const detail = raw ? { message, detail: raw, tone: "error" } : { message, tone: "error" };
-    if (typeof customElements === "undefined" || !customElements.get("site-toast")) {
-      (window.__siteToastQueue ||= []).push(detail);
-    }
-    window.dispatchEvent(new CustomEvent("site-toast", { detail }));
-  }
 
   // Isso sends JSON with XMLHttpRequest rather than submitting the widget's form field.
   function installCommentTransport(endpoint) {
