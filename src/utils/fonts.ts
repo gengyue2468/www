@@ -15,6 +15,7 @@ interface FontState {
   masterHash: string;
   coreChars: Set<string>;
   coreCss: string;
+  coreFile: string;
 }
 
 let state: FontState | null = null;
@@ -116,7 +117,7 @@ function unicodeRange(chars: Iterable<string>): string {
 }
 
 function fontFace(fileName: string, chars: Iterable<string>): string {
-  return `@font-face{font-family:"${FONT_FAMILY}";src:url("/${PUBLIC_FONT_DIR}/${fileName}") format("woff2");font-style:normal;font-weight:250 900;font-display:swap;unicode-range:${unicodeRange(chars)}}`;
+  return `@font-face{font-family:"${FONT_FAMILY}";src:url("/${PUBLIC_FONT_DIR}/${fileName}") format("woff2");font-style:normal;font-weight:250 900;font-display:block;unicode-range:${unicodeRange(chars)}}`;
 }
 
 async function collectTextFiles(directory: string, out: string[] = []): Promise<string[]> {
@@ -205,19 +206,22 @@ export async function prepareFontAssets(distDir: string): Promise<string> {
   const { ttf, hash: masterHash } = await loadMasterTtf();
   const fallbackFile = await emitFontFile(distDir, await readFile(MASTER_PATH));
   const fallbackRanges: string[] = [];
-  for (const [start, end] of [[0x3400, 0x4dbf], [0x4e00, 0x6dff], [0x6e00, 0x8dff], [0x8e00, 0x9fff]]) {
-    const chars = Array.from({ length: end - start + 1 }, (_, index) => String.fromCodePoint(start + index)).join("");
-    const file = await emitFontFile(distDir, await subsetCached(ttf, masterHash, chars));
-    fallbackRanges.push(fontFace(file, chars));
+  for (const [rangeStart, rangeEnd] of [[0x3400, 0x4dbf], [0x4e00, 0x9fff]]) {
+    for (let start = rangeStart; start <= rangeEnd; start += 1024) {
+      const end = Math.min(start + 1023, rangeEnd);
+      const chars = Array.from({ length: end - start + 1 }, (_, index) => String.fromCodePoint(start + index)).join("");
+      const file = await emitFontFile(distDir, await subsetCached(ttf, masterHash, chars));
+      fallbackRanges.push(fontFace(file, chars));
+    }
   }
   const coreChars = await collectCoreChars();
   const coreCharsText = [...coreChars].sort().join("");
   const coreBytes = await subsetCached(ttf, masterHash, coreCharsText);
   const coreFile = await emitFontFile(distDir, coreBytes);
   // The full face is selected only for glyphs absent from the later subsets.
-  const fallbackCss = `@font-face{font-family:"${FONT_FAMILY}";src:url("/${PUBLIC_FONT_DIR}/${fallbackFile}") format("woff2");font-style:normal;font-weight:250 900;font-display:swap}`;
+  const fallbackCss = `@font-face{font-family:"${FONT_FAMILY}";src:url("/${PUBLIC_FONT_DIR}/${fallbackFile}") format("woff2");font-style:normal;font-weight:250 900;font-display:block}`;
   const coreCss = fallbackCss + fallbackRanges.join("") + fontFace(coreFile, coreChars);
-  state = { distDir, ttf, masterHash, coreChars, coreCss };
+  state = { distDir, ttf, masterHash, coreChars, coreCss, coreFile };
   subsetPromises.clear();
   stylesheetPromises.clear();
   coreHref = await emitStylesheet(distDir, coreCss);
@@ -225,9 +229,11 @@ export async function prepareFontAssets(distDir: string): Promise<string> {
 }
 
 export async function applyPageFontSubset(html: string): Promise<string> {
-  if (!coreHref) return html;
+  if (!coreHref || !state) return html;
   const href = await getFontStylesheet(html);
-  return href === coreHref ? html : html.replaceAll(coreHref, href);
+  const output = href === coreHref ? html : html.replaceAll(coreHref, href);
+  const preload = `<link rel="preload" href="/${PUBLIC_FONT_DIR}/${state.coreFile}" as="font" type="font/woff2" crossorigin>`;
+  return output.replace("</head>", `${preload}</head>`);
 }
 
 export function getFontStylesheet(text: string): Promise<string> {
