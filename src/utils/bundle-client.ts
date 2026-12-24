@@ -16,10 +16,11 @@ export async function bundleClientScript(source: string, sourcePath: string, com
         setup(build) {
           // Runtime URLs (e.g. the Mermaid ESM entry) are served by the site,
           // not resolved at build time.
-          build.onResolve({ filter: /^(?:\/|https?:\/\/)/ }, args => ({
-            path: args.path,
-            external: true,
-          }));
+          build.onResolve({ filter: /^(?:\/|https?:\/\/)/ }, args => {
+            // Absolute entrypoints also start with "/" on POSIX systems.
+            if (args.kind.startsWith("entry-point")) return;
+            return { path: args.path, external: true };
+          });
         },
       },
       {
