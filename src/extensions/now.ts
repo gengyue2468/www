@@ -1,7 +1,8 @@
 import { join } from "path";
 import config from "../config.js";
+import { readFileContent } from "../utils/fs.js";
 import { renderMarkdown } from "../utils/markdown.js";
-import { replaceTabbedPlaceholder, renderTabbedView } from "./tabbed-view.js";
+import { composeTabbedMarkdown, replaceTabbedPlaceholder, renderTabbedView } from "./tabbed-view.js";
 import type { Plugin } from "./plugin.js";
 
 const views: readonly { id: string; title: string; file: string; external?: string }[] = [
@@ -28,6 +29,14 @@ export const nowPlugin: Plugin = {
         { defaultTab: "memos" },
       );
       return { ...content, html: replaceTabbedPlaceholder(content.html, markup) };
+    },
+    async beforeEmitPageMarkdown(route, markdown) {
+      if (route !== "/now") return markdown;
+      const sources = await Promise.all(views.map(view => readFileContent(join(config.dirs.pages, view.file))));
+      return composeTabbedMarkdown(markdown, views.map((view, index) => ({
+        title: view.title,
+        markdown: sources[index],
+      })));
     },
   },
 };

@@ -22,6 +22,8 @@ export interface BuildHooks {
   afterBuild?: () => Promise<void> | void;
   beforeRenderPage?: (route: string, content: RenderedContent) => Promise<RenderedContent> | RenderedContent;
   afterRenderPage?: (route: string, html: string) => Promise<string> | string;
+  /** Transform the raw Markdown copy emitted for LLMs. */
+  beforeEmitPageMarkdown?: (route: string, markdown: string) => Promise<string> | string;
   beforeRenderPost?: (slug: string, content: RenderedContent) => Promise<RenderedContent> | RenderedContent;
   afterRenderPost?: (slug: string, html: string) => Promise<string> | string;
 }
@@ -273,6 +275,13 @@ export function getComposedHooks(): BuildHooks {
         .filter(h => h.afterRenderPage)
         .map(h => (s: string) => h.afterRenderPage!(route, s));
       return invokeSequential(fns, html);
+    },
+
+    beforeEmitPageMarkdown: async (route, markdown) => {
+      const fns = allHooks
+        .filter(h => h.beforeEmitPageMarkdown)
+        .map(h => (s: string) => h.beforeEmitPageMarkdown!(route, s));
+      return invokeSequential(fns, markdown);
     },
 
     beforeRenderPost: async (slug, content) => {

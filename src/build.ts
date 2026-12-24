@@ -196,12 +196,15 @@ async function generateFeeds(
   }
 }
 
-async function generateLlmOutputs(allCollectionOutputs: CollectionOutput[]): Promise<void> {
+async function generateLlmOutputs(
+  allCollectionOutputs: CollectionOutput[],
+  hooks: ReturnType<typeof getComposedHooks>,
+): Promise<void> {
   if (!config.llms.enabled) return;
 
   try {
     const results = await Promise.allSettled([
-      emitMarkdownFiles(allCollectionOutputs),
+      emitMarkdownFiles(allCollectionOutputs, hooks),
       generateLlmsTxt(allCollectionOutputs),
     ]);
     const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
@@ -467,7 +470,7 @@ async function buildIntoCurrentDist(options: BuildOptions = {}): Promise<void> {
     const results = await Promise.allSettled([
       timed(timer, "tag-catalog", () => generateTagCatalog(allCollectionOutputs)),
       timed(timer, "feeds", () => generateFeeds(primaryCollection, allCollectionOutputs)),
-      timed(timer, "llms", () => generateLlmOutputs(allCollectionOutputs)),
+      timed(timer, "llms", () => generateLlmOutputs(allCollectionOutputs, hooks)),
     ]);
     const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
     if (failure) throw failure.reason;

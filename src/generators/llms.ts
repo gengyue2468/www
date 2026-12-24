@@ -3,6 +3,7 @@ import { ensureDir, readFileContent, writeFileContent } from "../utils/fs.js";
 import { cleanBaseUrl, joinUrlPath } from "../utils/url.js";
 import config from "../config.js";
 import type { CollectionOutput } from "../types.js";
+import type { BuildHooks } from "../extensions/plugin.js";
 import MarkdownIt from "markdown-it";
 import { htmlToPlainText } from "../utils/seo.js";
 import { collectionTagIndex, readPageMetadata } from "../utils/discovery.js";
@@ -46,7 +47,10 @@ function introduction(html: string): string {
   return prose;
 }
 
-export async function emitMarkdownFiles(collections: CollectionOutput[]): Promise<void> {
+export async function emitMarkdownFiles(
+  collections: CollectionOutput[],
+  hooks?: Pick<BuildHooks, "beforeEmitPageMarkdown">,
+): Promise<void> {
   const { dist, pages: pagesDir } = config.dirs;
 
   const collPromises = collections.map(async (collection) => {
@@ -69,7 +73,10 @@ export async function emitMarkdownFiles(collections: CollectionOutput[]): Promis
       const srcPath = join(pagesDir, file);
       const outPath = join(dist, mdPath);
       const raw = await readFileContent(srcPath);
-      await writeFileContent(outPath, raw);
+      const output = hooks?.beforeEmitPageMarkdown
+        ? await hooks.beforeEmitPageMarkdown(route, raw)
+        : raw;
+      await writeFileContent(outPath, output);
     })
   );
 

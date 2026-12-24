@@ -72,6 +72,25 @@ export function renderTabbedView(
     `</tabbed-view>`;
 }
 
+const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+
+function stripFrontmatter(markdown: string): string {
+  return markdown.replace(FRONTMATTER, "");
+}
+
+/** Compose the raw Markdown copy of a merged page for LLMs, with each tab as a section. */
+export function composeTabbedMarkdown(
+  pageMarkdown: string,
+  sections: readonly { title: string; markdown: string }[],
+): string {
+  const match = pageMarkdown.match(FRONTMATTER);
+  const frontmatter = match ? match[0].trimEnd() : "";
+  const body = sections
+    .map(section => `## ${section.title}\n\n${stripFrontmatter(section.markdown).trim()}`)
+    .join("\n\n");
+  return `${frontmatter ? `${frontmatter}\n\n` : ""}${body}\n`;
+}
+
 /** Replace the Markdown-rendered placeholder without leaving an invalid <p> wrapper. */
 export function replaceTabbedPlaceholder(html: string, markup: string): string {
   const pattern = /<p>\s*<tabbed-view>\s*<\/tabbed-view>\s*<\/p>|<tabbed-view>\s*<\/tabbed-view>/i;

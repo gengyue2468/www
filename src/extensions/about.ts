@@ -1,7 +1,8 @@
 import { join } from "path";
 import config from "../config.js";
+import { readFileContent } from "../utils/fs.js";
 import { renderMarkdown } from "../utils/markdown.js";
-import { renderTabbedView } from "./tabbed-view.js";
+import { composeTabbedMarkdown, renderTabbedView } from "./tabbed-view.js";
 import type { Plugin } from "./plugin.js";
 
 export const aboutPlugin: Plugin = {
@@ -19,6 +20,14 @@ export const aboutPlugin: Plugin = {
         { defaultTab: "introduction" },
       );
       return { ...content, html: markup };
+    },
+    async beforeEmitPageMarkdown(route, markdown) {
+      if (route !== "/about") return markdown;
+      const colophon = await readFileContent(join(config.dirs.pages, "colophon.md"));
+      return composeTabbedMarkdown(markdown, [
+        { title: "Introduction", markdown },
+        { title: "Colophon", markdown: colophon },
+      ]);
     },
   },
 };
