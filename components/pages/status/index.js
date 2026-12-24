@@ -217,7 +217,8 @@ const loadIncidentRenderer = () => {
       const label = typeof data.overall?.label === "string" ? data.overall.label.trim() : "";
       const summary = data.summary || {};
       if (this.heading) this.heading.textContent = label || "Status unknown";
-      this.overview.replaceChildren(element("p", "status-summary", `${summary.up || 0} of ${summary.total || 0} services operational.`));
+      const description = `${summary.up || 0} of ${summary.total || 0} services operational.`;
+      this.overview.replaceChildren(element("p", "status-summary", !this.heading && label ? `${label} — ${description}` : description));
     }
 
     renderNotices(data) {

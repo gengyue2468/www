@@ -43,15 +43,20 @@ const config: Config = {
   routes: {
     "/": "index.md",
     "/about": "about.md",
-    "/colophon": "colophon.md",
     "/guestbook": "guestbook.md",
-    "/friends": "friends.md",
-    "/dev": "dev.md",
-    "/memos": "memos.md",
-    "/status": "status.md",
-    "/track": "track.md",
-    "/smokeping": "smokeping.md",
-    "/vps": "vps.md",
+    "/now": "now.md",
+    "/network": "network.md",
+  },
+
+  redirects: {
+    "/status": "/network?tab=status",
+    "/vps": "/network?tab=vps",
+    "/smokeping": "/network?tab=smokeping",
+    "/colophon": "/about?tab=colophon",
+    "/memos": "/now?tab=memos",
+    "/dev": "/now?tab=dev",
+    "/track": "/now?tab=track",
+    "/friends": "/guestbook",
   },
 
   collections: [
@@ -155,38 +160,10 @@ const config: Config = {
     { name: "Home", path: "/", show: true },
     { name: "About", path: "/about", show: true },
     { name: "Blog", path: "/blog", show: true },
-    {
-      name: "More",
-      path: "/more",
-      show: true,
-      children: [
-        { name: "Logbook", path: "/logbook", show: true, group: "Navigation" },
-        { name: "Dev", path: "/dev", show: true, group: "Navigation" },
-        { name: "Memos", path: "/memos", show: true, group: "Navigation" },
-        { name: "Track", path: "/track", show: true, group: "Navigation" },
-        {
-          name: "Colophon",
-          path: "/colophon",
-          show: true,
-          group: "Navigation",
-        },
-        { name: "Friends", path: "/friends", show: true, group: "Elsewhere" },
-        {
-          name: "Guestbook",
-          path: "/guestbook",
-          show: true,
-          group: "Elsewhere",
-        },
-        { name: "Status", path: "/status", show: true, group: "Elsewhere" },
-        {
-          name: "Smokeping",
-          path: "/smokeping",
-          show: true,
-          group: "Elsewhere",
-        },
-        { name: "VPS", path: "/vps", show: true, group: "Elsewhere" },
-      ],
-    },
+    { name: "Logbook", path: "/logbook", show: true },
+    { name: "Now", path: "/now", show: true },
+    { name: "Network", path: "/network", show: true },
+    { name: "Guestbook", path: "/guestbook", show: true },
   ],
 };
 

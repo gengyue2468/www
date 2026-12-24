@@ -1,4 +1,5 @@
 import { isAbsolute, join, relative, resolve } from "path";
+import config from "../config.js";
 
 export interface PreviewDirectories {
   dist: string;
@@ -65,6 +66,8 @@ export function createPreviewFileHandler(
 
   const handler = async (pathname: string): Promise<Response> => {
     if (!pathname.startsWith("/") || pathname.includes("\0")) return new Response("Bad Request", { status: 400, headers });
+    const redirect = config.redirects?.[pathname.replace(/\/$/, "") || "/"];
+    if (redirect) return new Response(null, { status: 302, headers: { ...headers, Location: redirect } });
     const outputPath = containedPath(distRoot, pathname);
     const publicPath = containedPath(publicRoot, pathname);
     if (outputPath === null || publicPath === null) return new Response("Forbidden", { status: 403, headers });

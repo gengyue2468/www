@@ -26,6 +26,7 @@
           const panel = panels.get(item.getAttribute("aria-controls") || "");
           if (panel) panel.hidden = !selected;
         }
+        this.dispatchEvent(new CustomEvent("content-tabs:change", { bubbles: true }));
         if (moveFocus) tab.focus();
       };
 

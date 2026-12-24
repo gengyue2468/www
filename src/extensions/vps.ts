@@ -30,7 +30,7 @@ export const vpsPlugin: Plugin = {
   }],
   hooks: {
     async afterRenderPage(route, html) {
-      if (route !== "/vps") return html;
+      if (route !== "/vps" && route !== "/network") return html;
       const css = await readFileContent(join(import.meta.dir, "../../public/css/vps-fonts.css"));
       return html.replace("</head>", `<style data-vps-fonts>${minifyCss(css, "vps-fonts.css")}</style></head>`);
     },

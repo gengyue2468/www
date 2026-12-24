@@ -10,8 +10,8 @@ description: gengyue's webpage
 - 我的简介：[/about](/about)
 - 我的博客：[/blog](/blog)
 - 我的日志：[/logbook](/logbook)
-- 我的 Dev: [/dev](/dev)
-- 我的碎碎念：[/memos](/memos)
+- 我的 Dev: [/now?tab=dev](/now?tab=dev)
+- 我的碎碎念：[/now?tab=memos](/now?tab=memos)
 
 欢迎找我聊天，我的信箱是 admin [at] gy [dot] run，我的 GitHub 首页是 [https://github.com/gengyue2468](https://github.com/gengyue2468)
 

@@ -140,6 +140,7 @@ import { fnv1a } from "../ui/hash.js";
         });
       };
 
+      section.addEventListener("content-tabs:change", this.schedule);
       this.mediaChange = this.schedule;
       this.media.addEventListener("change", this.mediaChange);
       if (typeof ResizeObserver === "function") {
@@ -153,6 +154,7 @@ import { fnv1a } from "../ui/hash.js";
     disconnectedCallback() {
       if (!this.section) return;
       this.media.removeEventListener("change", this.mediaChange);
+      this.section.removeEventListener("content-tabs:change", this.schedule);
       this.resizeObserver?.disconnect();
       cancelAnimationFrame(this.frame);
       this.svg?.remove();

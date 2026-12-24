@@ -41,6 +41,10 @@ export interface NavItem {
   path: string;
   show: boolean;
   external?: boolean;
+  /** Keep this item in the overflow menu when the navigation is enhanced. */
+  overflowOnly?: boolean;
+  /** Optional ordering within the overflow menu; unspecified items come first. */
+  menuOrder?: number;
   /** Optional dropdown group subtitle. Consecutive visible items are grouped. */
   group?: string;
   children?: Omit<NavItem, 'children'>[];
@@ -74,6 +78,7 @@ export interface Config {
   site: SiteConfig;
   dirs: DirsConfig;
   routes: Record<string, string>;
+  redirects?: Record<string, string>;
   date: DateConfig;
   placeholders: PlaceholdersConfig;
   umami: UmamiConfig;

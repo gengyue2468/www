@@ -149,31 +149,55 @@ article > section > h1:first-child {
 }
 
 /* Navigation & <site-dropdown> */
+site-nav {
+  display: block;
+}
+
 .site-nav {
+  display: grid;
+  width: var(--width-content);
+  gap: 0.4rem;
+  margin-bottom: 2rem;
+  padding-top: 2rem;
+  font-size: var(--font-size-nav);
+  line-height: 1.4;
+}
+
+.site-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.site-nav-label {
+  flex: 0 0 5rem;
+  color: var(--ink-muted);
+  font-size: 0.8em;
+  font-style: italic;
+}
+
+.site-nav-links {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.4rem 1rem;
-  margin-bottom: 2rem;
-  padding-top: 2rem;
-  font-size: var(--font-size-body);
-  line-height: normal;
+  min-width: 0;
 }
 
-.site-nav > a,
+.site-nav-links > a,
 .site-nav site-dropdown > details > summary.nav-menu-label {
   display: block;
   margin: 0;
-  text-decoration: none;
   padding: 0.2rem 0.5rem;
+  text-decoration: none;
   font-size: inherit;
   line-height: inherit;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.site-nav > a,
-.site-nav > site-dropdown {
+.site-nav-links > a,
+.site-nav-links > site-dropdown {
   min-width: 0;
   max-width: 100%;
 }
@@ -184,7 +208,7 @@ article > section > h1:first-child {
   color: inherit;
 }
 
-.site-nav > a:hover,
+.site-nav-links > a:hover,
 .site-nav .nav-menu-label:hover {
   background-color: var(--surface-hover);
 }
@@ -197,8 +221,147 @@ article > section > h1:first-child {
 }
 
 .nav-menu-label.active,
-.site-nav > a[aria-current="page"] {
+.site-nav-links > a[aria-current="page"] {
   font-weight: bold;
+}
+
+.site-nav-overflow[hidden] {
+  display: none;
+}
+
+/* Reserve one line until the enhanced navigation has measured its links. */
+html.nav-pending .site-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1rem;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+html.nav-pending .site-nav-row,
+html.nav-pending .site-nav-links {
+  display: contents;
+}
+
+html.nav-pending .site-nav-label {
+  display: none;
+}
+
+html.nav-pending .site-nav-links > a {
+  flex: none;
+  white-space: nowrap;
+}
+
+site-nav[data-enhanced] .site-nav {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+site-nav[data-enhanced] .site-nav-row,
+site-nav[data-enhanced] .site-nav-links {
+  display: contents;
+}
+
+site-nav[data-enhanced] .site-nav-label {
+  display: none;
+}
+
+site-nav[data-enhanced] .site-nav-row a {
+  flex: none;
+  white-space: nowrap;
+}
+
+.site-nav-overflow {
+  position: absolute;
+  top: 2rem;
+  right: 0;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.site-nav-overflow > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  cursor: pointer;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  list-style: none;
+  white-space: nowrap;
+  padding: 0.2rem 0.5rem;
+}
+
+.site-nav-overflow > summary::before,
+.site-nav-overflow > summary::-webkit-details-marker {
+  display: none;
+  content: none;
+}
+
+.site-nav-overflow > summary:focus-visible,
+.site-nav-overflow-menu a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.site-nav-overflow[open] > summary {
+  background: var(--surface-hover);
+}
+
+.site-nav-overflow-menu {
+  position: absolute;
+  z-index: 100;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  min-width: 11rem;
+  max-width: calc(100vw - 2rem);
+  max-height: 75vh;
+  overflow: auto;
+  margin: 0.3rem 0 0;
+  padding: 0.15rem 0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+}
+
+.site-nav-overflow-group {
+  display: grid;
+  gap: 0;
+  padding: 0;
+}
+
+.site-nav-overflow-label {
+  padding: 0.1rem 0.8rem;
+  color: var(--ink-muted);
+  font-size: 0.8em;
+  font-style: italic;
+}
+
+.site-nav-overflow-menu a {
+  padding: 0.26rem 0.8rem;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.site-nav-overflow-menu a[aria-current="page"] {
+  font-weight: bold;
+}
+
+.site-nav-overflow-menu a:hover {
+  background: var(--surface-hover);
+}
+
+/* Network sections keep the site's existing editorial layout inside each view. */
+tabbed-view {
+  display: block;
 }
 
 .nav-dropdown-menu {
@@ -1310,6 +1473,10 @@ label.margin-toggle:has(+ input.margin-toggle:focus-visible) {
     font-size: 13px;
   }
 
+  :root {
+    --font-size-nav: 1.2rem;
+  }
+
   body,
   article,
   p,
@@ -1329,7 +1496,7 @@ label.margin-toggle:has(+ input.margin-toggle:focus-visible) {
   }
 
   .site-nav {
-    font-size: 1.2rem;
+    width: 100%;
   }
 
   .nav-dropdown-menu {

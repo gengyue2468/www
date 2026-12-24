@@ -1,6 +1,19 @@
 /* Page-specific styles for interactive feature pages.
    Shared editorial grid, dialogs, controls, buttons, and marquees live in primitives.css. */
 
+/* Merged pages use the same type size as the navigation. */
+tabbed-view .tabs-container > .tabs {
+  margin-top: 0;
+}
+
+tabbed-view .tabs-container > content-tabs > .tab-list {
+  font-size: var(--font-size-nav);
+}
+
+tabbed-view .tabs-container > content-tabs > .tab-list > button[role="tab"] {
+  font-size: inherit;
+}
+
 /* ==========================================================================
    Memos (<memos-feed>)
    ========================================================================== */

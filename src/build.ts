@@ -25,6 +25,7 @@ import config from "./config.js";
 import { cleanAbandonedStaging, isProcessAlive } from "./utils/build-staging.js";
 import { prepareFontAssets } from "./utils/fonts.js";
 import { resetResponsiveImageCache } from "./utils/responsive-images.js";
+import { emitRedirects } from "./utils/redirects.js";
 
 export interface BuildOptions {
   development?: boolean;
@@ -480,6 +481,8 @@ async function buildIntoCurrentDist(options: BuildOptions = {}): Promise<void> {
   if (hooks.afterBuild) {
     await hooks.afterBuild();
   }
+
+  await emitRedirects(config.dirs.dist, config.redirects || {}, config.routes);
 
   timer.start("html-minify");
   const minified = await minifyHtmlFiles(config.dirs.dist);

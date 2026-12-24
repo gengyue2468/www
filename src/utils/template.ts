@@ -13,8 +13,21 @@ export function renderTemplate(
 
 export function renderNav(navItems: NavItem[], currentPath?: string): string {
   const parts: string[] = [];
+  let group: string | undefined;
+  let row: string[] = [];
+  const flushRow = () => {
+    if (!row.length) return;
+    const label = group ? `<span class="site-nav-label">${escapeHtmlText(group)}</span>` : "";
+    const aria = group ? ` aria-label="${escapeHtmlAttr(group)}"` : ' aria-label="Primary"';
+    parts.push(`<div class="site-nav-row" role="group"${aria}>${label}<div class="site-nav-links">${row.join("")}</div></div>`);
+    row = [];
+  };
   for (const item of navItems) {
     if (item.show) {
+      if (item.group !== group) {
+        flushRow();
+        group = item.group;
+      }
       let isCurrent = false;
       if (currentPath) {
         if (item.path === currentPath) {
@@ -53,15 +66,18 @@ export function renderNav(navItems: NavItem[], currentPath?: string): string {
           groupedLinks.push(`<a href="${safePath}"${target}${ariaCurrent}>${safeName}</a>`);
         }
         flushGroup();
-        parts.push(renderDropdown(item.name, links.join(""), { active: hasActiveChild }));
+        row.push(renderDropdown(item.name, links.join(""), { active: hasActiveChild }));
       } else {
         const ariaCurrent = isCurrent ? ' aria-current="page"' : "";
         const safePath = escapeHtmlAttr(item.path);
         const safeName = escapeHtmlText(item.name);
         const target = item.external ? ' target="_blank" rel="noopener"' : "";
-        parts.push(`<a href="${safePath}"${target}${ariaCurrent}>${safeName}</a>`);
+        const overflow = item.overflowOnly ? ' data-nav-overflow' : "";
+        const menuOrder = item.menuOrder === undefined ? "" : ` data-nav-menu-order="${escapeHtmlAttr(String(item.menuOrder))}"`;
+        row.push(`<a href="${safePath}"${target}${ariaCurrent}${overflow}${menuOrder}>${safeName}</a>`);
       }
     }
   }
+  flushRow();
   return parts.join("\n      ");
 }

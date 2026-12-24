@@ -10,8 +10,10 @@ import { codeBlockPlugin } from "./code-block.js";
 import { imageViewerPlugin } from "./image-viewer.js";
 import { responsiveImagesPlugin } from "./responsive-images.js";
 import { contentTabsPlugin } from "./content-tabs.js";
+import { tabbedViewPlugin } from "./tabbed-view.js";
 import { tablesPlugin } from "./tables.js";
 import { dropdownPlugin } from "./dropdown.js";
+import { siteNavPlugin } from "./site-nav.js";
 import { dialogPlugin } from "./dialog.js";
 import { toastPlugin } from "./toast.js";
 import { listCollapsePlugin } from "./list-collapse.js";
@@ -20,6 +22,9 @@ import { statusPlugin } from "./status.js";
 import { vpsPlugin } from "./vps.js";
 import { trackPlugin } from "./track.js";
 import { smokepingPlugin } from "./smokeping.js";
+import { networkPlugin } from "./network.js";
+import { nowPlugin } from "./now.js";
+import { aboutPlugin } from "./about.js";
 import { devPlugin } from "./dev.js";
 
 let registered = false;
@@ -32,6 +37,7 @@ export function registerBuiltInPlugins(): void {
     mermaidPlugin,
     nodeseekPlugin,
     contentTabsPlugin,
+    tabbedViewPlugin,
     nowPlayingPlugin,
     recentTracksPlugin,
     postActionsPlugin,
@@ -42,6 +48,7 @@ export function registerBuiltInPlugins(): void {
     imageViewerPlugin,
     tablesPlugin,
     dropdownPlugin,
+    siteNavPlugin,
     dialogPlugin,
     toastPlugin,
     listCollapsePlugin,
@@ -50,6 +57,9 @@ export function registerBuiltInPlugins(): void {
     vpsPlugin,
     trackPlugin,
     smokepingPlugin,
+    networkPlugin,
+    nowPlugin,
+    aboutPlugin,
     devPlugin,
   ]) {
     registerPlugin(plugin);
