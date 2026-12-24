@@ -65,7 +65,7 @@ function decodeAttribute(value: string): string {
   return getMarkdownIt().utils.unescapeAll(value.replace(/\\/g, "\\\\"));
 }
 
-function localPublicPath(src: string): { sitePath: string; filePath: string } | null {
+function localPublicPath(src: string): { filePath: string } | null {
   let sitePath = src;
   if (config.cdn && sitePath.startsWith(config.cdn)) sitePath = sitePath.slice(config.cdn.length);
   if (/^https?:\/\//i.test(sitePath)) {
@@ -88,7 +88,7 @@ function localPublicPath(src: string): { sitePath: string; filePath: string } | 
   }
   const filePath = join(config.dirs.public, decoded.slice(1));
   if (!filePath.startsWith(config.dirs.public)) return null;
-  return { sitePath: decoded, filePath };
+  return { filePath };
 }
 
 async function cachedVariant(sourcePath: string, sourceHash: string, width: number, format: "avif" | "webp"): Promise<Buffer> {

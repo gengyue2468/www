@@ -99,7 +99,10 @@ import { notifyError } from "../ui/toast.js";
 
       this.controller = new AbortController();
       const controller = this.controller;
-      if (this.dataset.capEnabled) installCommentTransport(this.dataset.issoEndpoint);
+      if (this.dataset.capEnabled) {
+        installCommentTransport(this.dataset.issoEndpoint);
+        void this.loadCap();
+      }
 
       if (this.loaded) {
         this.observeThread();

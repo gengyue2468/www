@@ -21,7 +21,7 @@ const INTERNAL_PROPERTIES = [
   "setPlayedAt", "syncProgressClock", "updateProgress", "setProgress", "setPlaybackExtras",
   "renderTrack", "renderUnavailable", "renderedTrackKey", "progressTimer", "progressSample",
   "requestController", "feedbackTimer", "resetButton", "tabController",
-  "viewportObserver", "threadObserver", "loadIsso", "observeThread", "bindPostboxes",
+  "threadObserver", "loadIsso", "observeThread", "bindPostboxes",
   "mountCap", "handleSubmitClick", "enhanceVotes", "sortComments", "updateCount",
   "capLoading", "capLoaded", "schedulePosition", "positionMenu", "releaseOpen",
   "openController", "positionFrame", "usePopover", "mediaChange",

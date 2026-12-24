@@ -22,8 +22,6 @@
 
 /favicon.ico
   Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
-/favicon-32x32.png
-  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
 
 /sitemap.xml
   Cache-Control: public, max-age=3600, must-revalidate
