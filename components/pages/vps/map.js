@@ -1,4 +1,3 @@
-import mapUnits from "./map.json";
 import { finite } from "./format.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -6,7 +5,7 @@ const regionNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNa
 const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
 
 // Natural Earth map units and label points; points indicate regions, not server locations.
-export function createMap(root) {
+export function createMap(root, mapUnits) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 360 145");
   svg.setAttribute("role", "img");

@@ -98,38 +98,39 @@ import { notifyError } from "../ui/toast.js";
       if (!this.thread) return;
 
       this.controller = new AbortController();
+      const controller = this.controller;
       if (this.dataset.capEnabled) installCommentTransport(this.dataset.issoEndpoint);
 
-      if ("IntersectionObserver" in window) {
-        this.viewportObserver = new IntersectionObserver(entries => {
-          if (entries.some(entry => entry.isIntersecting)) {
-            this.viewportObserver.disconnect();
-            this.loadComments();
-          }
-        }, { rootMargin: "600px 0px" });
-        this.viewportObserver.observe(this);
-      } else {
-        this.loadComments();
+      if (this.loaded) {
+        this.observeThread();
+        return;
       }
+      if (this.loading) {
+        this.loading.then(() => {
+          if (this.controller === controller && this.loaded) this.observeThread();
+        });
+        return;
+      }
+
+      void this.loadComments();
     }
 
     disconnectedCallback() {
       this.controller?.abort();
-      this.viewportObserver?.disconnect();
       this.threadObserver?.disconnect();
       this.controller = null;
-      this.viewportObserver = null;
       this.threadObserver = null;
     }
 
     async loadComments() {
       if (this.loaded || this.loading) return this.loading;
 
+      const controller = this.controller;
       this.loading = this.loadIsso()
         .then(() => {
           this.loaded = true;
+          if (this.controller !== controller) return;
           this.observeThread();
-          void this.loadCap();
         })
         .catch(error => {
           console.error("Isso comments could not be loaded:", error);
@@ -157,6 +158,7 @@ import { notifyError } from "../ui/toast.js";
     }
 
     observeThread() {
+      if (this.threadObserver || !this.controller) return;
       const options = { signal: this.controller.signal };
       const refresh = () => {
         this.enhanceVotes();
@@ -171,6 +173,11 @@ import { notifyError } from "../ui/toast.js";
         characterData: true,
         subtree: true,
       });
+      const triggerCap = () => {
+        if (this.dataset.capEnabled && !this.capLoaded) void this.loadCap();
+      };
+      this.thread.addEventListener("pointerdown", triggerCap, options);
+      this.thread.addEventListener("focusin", triggerCap, options);
       this.thread.addEventListener("click", event => this.handleSubmitClick(event), { ...options, capture: true });
       refresh();
     }

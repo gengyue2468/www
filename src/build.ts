@@ -23,6 +23,8 @@ import { mapLimit } from "./utils/parallel.js";
 import type { AssetManifest, CollectionOutput } from "./types.js";
 import config from "./config.js";
 import { cleanAbandonedStaging, isProcessAlive } from "./utils/build-staging.js";
+import { prepareFontAssets } from "./utils/fonts.js";
+import { resetResponsiveImageCache } from "./utils/responsive-images.js";
 
 export interface BuildOptions {
   development?: boolean;
@@ -343,10 +345,6 @@ export function getUnversionedPageAssetPaths(): string[] {
   return [
     ...SITE_STYLESHEETS,
     "css/vps-fonts.css",
-    "fonts/source-han-serif-cn-vf/result.css",
-    "fonts/source-han-serif-cn-vf/index.html",
-    "fonts/source-han-serif-cn-vf/index.proto",
-    "fonts/source-han-serif-cn-vf/reporter.bin",
   ];
 }
 
@@ -355,6 +353,8 @@ const generatedPublicPaths = new Set(getUnversionedPageAssetPaths());
 function shouldExcludePublicFile(relativePath: string): boolean {
   return relativePath === "css"
     || relativePath.startsWith("css/")
+    || relativePath === "fonts/source-han-serif-cn-vf"
+    || relativePath.startsWith("fonts/source-han-serif-cn-vf/")
     || generatedPublicPaths.has(relativePath)
     || relativePath.endsWith(".svg");
 }
@@ -364,14 +364,11 @@ async function prepareBuildAssets(): Promise<AssetManifest> {
   const cssAssetsDir = join(assetsDir, "css");
   const jsAssetsDir = join(assetsDir, "js");
   const mermaidAssetsDir = join(assetsDir, "mermaid");
-  const fontCssDir = join(config.dirs.dist, "fonts", "source-han-serif-cn-vf");
+  resetResponsiveImageCache();
 
-  const [stylesheetFileName, fontCssFileName, katexStylesheetHref, mermaidRuntimeHref] = await waitForAll([
+  const [stylesheetFileName, fontStylesheetHref, katexStylesheetHref, mermaidRuntimeHref] = await waitForAll([
     (async () => emitHashedTextAsset(cssAssetsDir, "site", ".css", await getMinifiedCss()))(),
-    (async () => {
-      const fontCss = await readFileContent(join(config.dirs.public, "fonts", "source-han-serif-cn-vf", "result.css"));
-      return emitHashedTextAsset(fontCssDir, "result", ".css", minifyCss(fontCss, "fonts.css"));
-    })(),
+    prepareFontAssets(config.dirs.dist),
     copyKatexAssets(join(config.dirs.dist, "katex")),
     prepareMermaidRuntime(mermaidAssetsDir, MERMAID_CACHE_DIR, "/assets/mermaid"),
     minifySvgFiles(config.dirs.public, config.dirs.dist),
@@ -380,7 +377,7 @@ async function prepareBuildAssets(): Promise<AssetManifest> {
   const scripts: Record<string, string> = { "mermaid-runtime": mermaidRuntimeHref };
   const assetManifest = {
     stylesheetHref: `/assets/css/${stylesheetFileName}`,
-    fontStylesheetHref: `/fonts/source-han-serif-cn-vf/${fontCssFileName}`,
+    fontStylesheetHref,
     katexStylesheetHref,
     scripts,
   } satisfies AssetManifest;
@@ -533,8 +530,10 @@ function isVersionedAsset(filePath: string): boolean {
   return new RegExp(`^assets/(?:.+\\.${hash}\\.(?:css|js|mjs)|mermaid-core-${hash}\\.(?:js|mjs))$`).test(normalized)
     || new RegExp(`^katex/katex\\.${hash}\\.css$`).test(normalized)
     || new RegExp(`^katex/fonts\\.${hash}/.+$`).test(normalized)
-    || new RegExp(`^fonts/source-han-serif-cn-vf/result\\.${hash}\\.css$`).test(normalized)
-    || /^fonts\/source-han-serif-cn-vf\/[a-f0-9]{32}\.woff2$/.test(normalized);
+    || new RegExp(`^assets/images/[a-f0-9]{${HASH_LENGTH}}\\.(?:avif|webp)$`).test(normalized)
+    || new RegExp(`^assets/data/vps-map\\.${hash}\\.json$`).test(normalized)
+    || new RegExp(`^fonts/site/[a-f0-9]{32}\\.woff2$`).test(normalized)
+    || new RegExp(`^fonts/site/font\\.${hash}\\.css$`).test(normalized);
 }
 
 function isLegacyPageAsset(filePath: string): boolean {
@@ -611,8 +610,10 @@ async function promoteDist(stagingDist: string, liveDist: string): Promise<void>
   await mapLimit(htmlFiles, 8, promoteFile);
 
   const liveFiles = await collectFiles(liveDist);
+  // Open pages may still request their old lazy modules and images after a
+  // deployment. Retain content-addressed assets instead of breaking them.
   const staleFiles = liveFiles.filter(relativePath =>
-    !stagedSet.has(relativePath) && (isVersionedAsset(relativePath) || !isLegacyPageAsset(relativePath))
+    !stagedSet.has(relativePath) && !isVersionedAsset(relativePath) && !isLegacyPageAsset(relativePath)
   );
   await mapLimit(staleFiles, 16, relativePath => rm(join(liveDist, relativePath), { force: true }));
 

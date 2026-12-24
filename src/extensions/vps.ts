@@ -1,13 +1,33 @@
 import type { Plugin } from "./plugin.js";
 import { bundleClientScript } from "../utils/bundle-client.js";
-import { readFileContent } from "../utils/fs.js";
+import { ensureDir, readFileContent, writeFileContent } from "../utils/fs.js";
+import { contentHash } from "../utils/assets.js";
 import { minifyCss } from "../utils/minify.js";
 import { join } from "path";
+import config from "../config.js";
+
+async function emitMapData(): Promise<string> {
+  const source = await readFileContent(join(import.meta.dir, "../../components/pages/vps/map.json"));
+  const compact = JSON.stringify(JSON.parse(source));
+  const fileName = `vps-map.${contentHash(compact)}.json`;
+  const directory = join(config.dirs.dist, "assets", "data");
+  await ensureDir(directory);
+  await writeFileContent(join(directory, fileName), compact);
+  return `/assets/data/${fileName}`;
+}
 
 export const vpsPlugin: Plugin = {
   name: "vps-page",
   webComponents: [{ tagName: "vps-page", scriptKey: "vps-page" }],
-  clientScripts: [{ key: "vps-page", fileName: "vps-page", sourcePath: "pages/vps/index.js", transform: source => bundleClientScript(source, "pages/vps/index.js") }],
+  clientScripts: [{
+    key: "vps-page",
+    fileName: "vps-page",
+    sourcePath: "pages/vps/index.js",
+    transform: async source => {
+      const mapUrl = await emitMapData();
+      return bundleClientScript(source.replaceAll("__VPS_MAP_DATA_URL__", mapUrl), "pages/vps/index.js");
+    },
+  }],
   hooks: {
     async afterRenderPage(route, html) {
       if (route !== "/vps") return html;

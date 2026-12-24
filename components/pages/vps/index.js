@@ -30,6 +30,8 @@ import { applyPatch } from "./stream-state.js";
 import { apiUrl } from "../../ui/api.js";
 import { requestJson } from "../../ui/request.js";
 
+const MAP_DATA_URL = "__VPS_MAP_DATA_URL__";
+
 (() => {
   const tagName = "vps-page";
   if (customElements.get(tagName)) return;
@@ -71,8 +73,21 @@ import { requestJson } from "../../ui/request.js";
         }, { signal: this.controller.signal });
       }
       if (mapRoot) {
-        this.map ||= createMap(mapRoot);
-        this.setupMapDialog(mapRoot);
+        this.mapRoot = mapRoot;
+        if (this.map) this.setupMapDialog(mapRoot);
+        mapRoot.addEventListener("click", () => {
+          if (!this.map) {
+            this.mapOpenRequested = true;
+            void this.loadMap();
+          }
+        }, { signal: this.controller.signal });
+        mapRoot.addEventListener("keydown", event => {
+          if (!this.map && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            this.mapOpenRequested = true;
+            void this.loadMap();
+          }
+        }, { signal: this.controller.signal });
         const mobile = window.matchMedia("(max-width: 760px)");
         const placeMap = () => {
           if (mobile.matches) {
@@ -85,6 +100,7 @@ import { requestJson } from "../../ui/request.js";
         };
         mobile.addEventListener("change", placeMap, { signal: this.controller.signal });
         placeMap();
+        if (!this.map) this.scheduleMapLoad();
       }
       this.nodeViews ||= new Map();
       for (const view of this.nodeViews.values()) view.marquee.connect();
@@ -104,8 +120,45 @@ import { requestJson } from "../../ui/request.js";
       this.connectStream();
     }
 
+    scheduleMapLoad() {
+      if (!this.controller || !this.mapRoot || this.map || this.mapPromise) return;
+      const load = () => {
+        if (this.controller && !this.map) void this.loadMap();
+      };
+      if ("requestIdleCallback" in window) window.requestIdleCallback(load, { timeout: 1500 });
+      else window.setTimeout(load, 600);
+    }
+
+    async loadMap() {
+      if (!this.controller || !this.mapRoot || this.map) return this.mapPromise;
+      if (this.mapPromise) return this.mapPromise;
+      const controller = this.controller;
+      const root = this.mapRoot;
+      const pending = (async () => {
+        const response = await fetch(MAP_DATA_URL, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const units = await response.json();
+        if (this.controller !== controller || !root.isConnected) return;
+        this.map = createMap(root, units);
+        this.setupMapDialog(root);
+        if (this.mapCountries) updateMap(this.map, this.mapCountries);
+        if (this.mapOpenRequested) {
+          this.mapOpenRequested = false;
+          root.click();
+        }
+      })().catch(error => {
+        if (controller.signal.aborted) return;
+        console.error("VPS map could not be loaded:", error);
+        notifyError("Failed to load server map.", error);
+      }).finally(() => {
+        if (this.mapPromise === pending) this.mapPromise = null;
+      });
+      this.mapPromise = pending;
+      return pending;
+    }
+
     setupMapDialog(mapRoot) {
-      if (this.mapDialog || !this.map) return;
+      if (this.mapDialog || !this.map || !this.controller) return;
       const dialog = this.querySelector("[data-vps-map-dialog]");
       const content = dialog?.querySelector("[data-vps-map-dialog-content]");
       const close = dialog?.querySelector("[data-dialog-close]");
@@ -185,8 +238,21 @@ import { requestJson } from "../../ui/request.js";
       for (const view of this.nodeViews?.values() || []) view.marquee.disconnect();
       this.fleetMarquee?.disconnect();
       this.closeStream();
+      if (this.mapDialog?.open) {
+        if (typeof this.mapDialog.close === "function") this.mapDialog.close();
+        else this.mapDialog.removeAttribute("open");
+      }
+      if (this.mapRestore?.parent && this.mapRoot) {
+        const { parent, next } = this.mapRestore;
+        parent.insertBefore(this.mapRoot, next?.parentNode === parent ? next : null);
+        if (this.map) resetMapTransform(this.map);
+      }
       this.controller?.abort();
       this.controller = null;
+      this.mapDialog = null;
+      this.mapRestore = null;
+      this.mapPromise = null;
+      this.mapOpenRequested = false;
       clearInterval(this.ageTimer);
       clearTimeout(this.highlightTimer);
     }
@@ -428,7 +494,9 @@ import { requestJson } from "../../ui/request.js";
           if (code) countries.add(code);
         }
       }
+      this.mapCountries = countries;
       if (this.map) updateMap(this.map, countries);
+      else if (this.mapRoot) this.scheduleMapLoad();
       const empty = this.querySelector("[data-vps-empty]");
       if (empty) empty.hidden = !nodes.length || visible !== 0;
       write(this.updated, `Snapshot ${formatSnapshotDate(new Date(data.generatedAt))}`);

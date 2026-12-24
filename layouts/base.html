@@ -23,11 +23,13 @@
     {
       "prefetch": [{
         "source": "document",
-        "where": { "selector_matches": "nav a, .post-nav a" }
+        "where": { "selector_matches": "nav a, .post-nav a" },
+        "eagerness": "moderate"
       }]
     }
     </script>
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link
       rel="preload"
       href="/fonts/et-book-roman-line-figures.woff2"

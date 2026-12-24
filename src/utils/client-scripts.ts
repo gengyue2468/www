@@ -1,7 +1,9 @@
 import { join } from "path";
 import type { ClientScriptDefinition } from "../extensions/plugin.js";
 import type { AssetManifest } from "../types.js";
+import config from "../config.js";
 import { readFileContent } from "./fs.js";
+import { emitHashedTextAsset } from "./assets.js";
 import { bundleClientScript } from "./bundle-client.js";
 import { minifyHtmlTemplateConstant, minifyJavaScriptAsync } from "./minify.js";
 import { AppError, ErrorCode } from "./errors.js";
@@ -25,14 +27,14 @@ const INTERNAL_PROPERTIES = [
   "openController", "positionFrame", "usePopover", "mediaChange",
   "scheduleRefresh", "refreshTimer", "renderOverview", "renderNotices", "renderMonitor",
   "incidentCurrent", "incidentPages", "incidentPageIndex", "incidentLoading", "incidentLoaded",
-  "incidentRequest", "incidentRetryCursor", "incidentRetryPage", "loadIncidents", "renderIncidents", "moveIncidentPage",
+  "incidentRequest", "incidentRetryCursor", "incidentRetryPage", "incidentRendererRetry", "loadIncidents", "renderIncidents", "moveIncidentPage", "incidentRenderVersion",
   "setupChoices", "sortKey", "filterKey",
-  "mapDialog", "mapRestore", "fleetMarquee", "nodeViews", "streamSource", "fallbackController",
+  "mapDialog", "mapRestore", "mapRoot", "mapPromise", "mapCountries", "mapOpenRequested", "loadMap", "scheduleMapLoad", "fleetMarquee", "nodeViews", "streamSource", "fallbackController",
   "reconnectTimer", "ageTimer", "applySnapshot", "connectStream", "loadSnapshot", "closeStream", "setupMapDialog", "setConnection",
   "showMessage", "showTracks", "revealHash", "noteIndex",
   "setupCalendarMedia", "enableCalendar", "disableCalendar", "renderCalendarWeekdays",
   "calendarMonthInRange", "moveCalendar", "loadCalendar", "renderCalendar", "selectDate",
-  "clearDateFilter", "resetFeed", "observeNextPage", "renderMarkdown", "renderMemo",
+  "clearDateFilter", "resetFeed", "observeNextPage",
   "calendarMonthLabel", "calendarPrevious", "calendarNext", "calendarWeekdays", "calendarGrid",
   "calendarEnabled", "calendarRequestId", "calendarLoading", "calendarDays", "calendarRange", "calendarError", "calendarRequestController",
   "tagsRoot", "tagsList", "tagsOpen", "tagsDialog", "tagsAll", "tagsMessage", "tagsRetry",
@@ -65,4 +67,20 @@ export async function loadClientScriptSource(
   } catch (err) {
     throw AppError.fromError(err, ErrorCode.BUILD_ERROR, { key: definition.key, sourcePath: definition.sourcePath });
   }
+}
+
+export async function emitLazyClientModule(
+  baseName: string,
+  sourcePath: string,
+  placeholder: string,
+  source: string,
+): Promise<string> {
+  if (!source.includes(placeholder)) {
+    throw new AppError(`Lazy module placeholder '${placeholder}' is missing`, ErrorCode.BUILD_ERROR, { key: baseName, sourcePath });
+  }
+  const moduleSource = await readFileContent(join(config.dirs.components, sourcePath));
+  const bundled = await bundleClientScript(moduleSource, sourcePath, config.dirs.components);
+  const minified = await minifyJavaScriptAsync(bundled, { internalProperties: INTERNAL_PROPERTIES });
+  const fileName = await emitHashedTextAsset(join(config.dirs.dist, "assets", "js"), baseName, ".js", minified);
+  return source.replaceAll(placeholder, `/assets/js/${fileName}`);
 }

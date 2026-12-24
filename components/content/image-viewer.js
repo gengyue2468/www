@@ -16,9 +16,7 @@
     enlargedImage.decoding = "async";
     dialog.append(enlargedImage);
     dialog.addEventListener("click", (event) => {
-      if (event.target !== dialog) return;
-      const { left, right, top, bottom } = dialog.getBoundingClientRect();
-      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) dialog.close();
+      if (event.target === dialog) dialog.close();
     });
     dialog.addEventListener("close", () => {
       enlargedImage.removeAttribute("src");
@@ -40,7 +38,7 @@
       this.link.addEventListener("click", (event) => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const viewer = getDialog();
-        enlargedImage.src = image.currentSrc || image.src;
+        enlargedImage.src = image.dataset.full || image.currentSrc || image.src;
         enlargedImage.alt = image.alt;
         try {
           if (!viewer.open) viewer.showModal();

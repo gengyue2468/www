@@ -946,11 +946,13 @@ list-collapse > ol > li[hidden] {
 }
 
 /* <image-viewer> */
-image-viewer {
+image-viewer,
+picture {
   display: contents;
 }
 
 .image-viewer-link {
+  display: block;
   cursor: zoom-in;
   text-decoration: none;
 }
@@ -961,10 +963,16 @@ image-viewer {
 }
 
 .image-viewer-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
   box-sizing: border-box;
-  max-width: 94vw;
-  max-height: 94vh;
-  max-height: 94dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -972,6 +980,11 @@ image-viewer {
   box-shadow: none;
   outline: 0;
   color: var(--ink);
+}
+
+.image-viewer-dialog[open] {
+  display: grid;
+  place-items: center;
 }
 
 .image-viewer-dialog::backdrop {

@@ -61,7 +61,7 @@ let watchers: Array<ReturnType<typeof watch>> = [];
 function computeRebuildFiles(targetConfig: Config): Set<string> {
   return new Set([
     ...SITE_STYLESHEETS.map(file => resolve(join(targetConfig.dirs.public, file))),
-    resolve(join(targetConfig.dirs.public, "fonts", "source-han-serif-cn-vf", "result.css")),
+    resolve(join(rootDir, "src", "assets", "source-han-serif-master.woff2")),
   ]);
 }
 
@@ -105,7 +105,7 @@ function handleFileChange(fullPath: string): void {
   }
 
   const publicRelative = relative(publicRoot, absolutePath);
-  if (!publicRelative.startsWith("..") && !isAbsolute(publicRelative) && !rebuildFiles.has(absolutePath) && !/\.(?:svg|js|css)$/.test(absolutePath)) {
+  if (!publicRelative.startsWith("..") && !isAbsolute(publicRelative) && !rebuildFiles.has(absolutePath) && !/\.(?:svg|js|css|png|jpe?g|webp|avif|gif)$/i.test(absolutePath)) {
     return;
   }
 

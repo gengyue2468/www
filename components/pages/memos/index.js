@@ -1,7 +1,17 @@
 import "../../content/image-viewer.js";
 import "../../content/code-block.js";
 import { notifyError } from "../../ui/toast.js";
-import { renderMemo } from "./markdown.js";
+const MARKDOWN_MODULE_URL = "__MEMOS_MARKDOWN_URL__";
+let markdownModule;
+const loadMarkdown = () => {
+  if (!markdownModule) {
+    markdownModule = import(MARKDOWN_MODULE_URL).catch(error => {
+      markdownModule = null;
+      throw error;
+    });
+  }
+  return markdownModule;
+};
 import { requestJson } from "../../ui/request.js";
 import {
   fitTagList,
@@ -415,6 +425,8 @@ import {
         });
         if (!Array.isArray(data?.memos)) throw new Error("Invalid memos response");
         if (controller.signal.aborted || request.signal.aborted || generation !== this.feedGeneration) return;
+        const { renderMemo } = await loadMarkdown();
+        if (controller.signal.aborted || request.signal.aborted || generation !== this.feedGeneration || this.controller !== controller) return;
         const entries = [];
         for (const memo of data.memos) {
           if (!memo || typeof memo.name !== "string" || !/^memos\/[A-Za-z0-9_-]+$/.test(memo.name) || this.seen.has(memo.name)) continue;

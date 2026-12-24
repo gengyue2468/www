@@ -19,6 +19,7 @@ import { AppError, ErrorCode, isENOENT, errorReporter } from "../utils/errors.js
 import config from "../config.js";
 import type { AssetManifest, CollectionConfig, CollectionOutput, Post } from "../types.js";
 import { generateTableOfContents } from "../utils/markdown.js";
+import { applyPageFontSubset } from "../utils/fonts.js";
 
 interface PostWithContent extends Post {
   html: string;
@@ -191,7 +192,7 @@ function buildCollectionEditorialHTML(mainHtml: string, tagsHtml: string): strin
   return `<div class="ui-editorial"><div class="ui-editorial-main collection-main">${mainHtml}</div><aside class="ui-editorial-aside ui-editorial-aside--sticky collection-tags-aside" aria-label="Tags"><h2 class="collection-tags-heading">Tags</h2>${tagsHtml}</aside></div>`;
 }
 
-function buildCollectionIndex(
+async function buildCollectionIndex(
   posts: Post[],
   coll: CollectionConfig,
   urlPrefix: string,
@@ -199,7 +200,7 @@ function buildCollectionIndex(
   indexLayout: string,
   assets: AssetManifest,
   year?: number
-): string {
+): Promise<string> {
   const postsListHtml = posts.length > 0 ? generatePostsListHTML(posts, urlPrefix) : "<p>No posts yet.</p>";
   const tagsHtml = coll.tags ? generateTagsHTML(buildTagIndex(posts), urlPrefix) : "";
   const bodyHtml = coll.tags ? buildCollectionEditorialHTML(postsListHtml, tagsHtml) : postsListHtml;
@@ -218,7 +219,7 @@ function buildCollectionIndex(
     siteDescription: config.site.description,
   });
 
-  const output = renderPage(baseLayout, {
+  let output = renderPage(baseLayout, {
     route: `/${urlPrefix}`,
     title: indexTitle,
     description: indexDescription,
@@ -245,7 +246,8 @@ function buildCollectionIndex(
     ],
     year,
   });
-  return injectWebComponentScripts(output, assets);
+  output = injectWebComponentScripts(output, assets);
+  return applyPageFontSubset(output);
 }
 
 async function buildPostPages(
@@ -285,7 +287,9 @@ async function buildPostPages(
     const navHtml = generatePostNavigationHTML(prevPost, nextPost, urlPrefix);
     const tocHtml = generateTableOfContents(html);
 
+    const commentsEnabled = config.isso.enabled && frontmatter.comment === true;
     const headLinkParts: string[] = [];
+    if (commentsEnabled || /<(?:now-playing-card|recent-tracks)\b/.test(html)) headLinkParts.push('<link rel="preconnect" href="https://api.gy.run" />');
     if (prevPost) headLinkParts.push(`<link rel="prev" href="${postPath(urlPrefix, prevPost.slug)}" />`);
     if (nextPost) headLinkParts.push(`<link rel="next" href="${postPath(urlPrefix, nextPost.slug)}" />`);
 
@@ -297,7 +301,6 @@ async function buildPostPages(
     const dateClass = formattedDate ? "" : " hidden";
     const plainText = html.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
     const wordCount = `${plainText.length} 字`;
-    const commentsEnabled = config.isso.enabled && frontmatter.comment === true;
     const sourceMdLink = config.llms?.enabled
       ? generatePostActionsHTML(
           markdownPath,
@@ -375,6 +378,7 @@ async function buildPostPages(
 
     output = await applyAfterHooks(hooks, "post", post.slug, output);
     output = injectWebComponentScripts(output, assets);
+    output = await applyPageFontSubset(output);
 
     const outputPath = join(config.dirs.dist, urlPrefix, post.slug, "index.html");
     await ensureDir(dirname(outputPath));
@@ -429,7 +433,7 @@ async function buildTagPages(
         siteDescription: config.site.description,
       });
 
-      const output = injectWebComponentScripts(renderPage(baseLayout, {
+      let output = injectWebComponentScripts(renderPage(baseLayout, {
         route: `/${urlPrefix}/tag/${slug}`,
         title: tagPageTitle,
         description: tagDescription,
@@ -459,6 +463,7 @@ async function buildTagPages(
         ],
         year,
       }), assets);
+      output = await applyPageFontSubset(output);
 
       const outputPath = join(config.dirs.dist, urlPrefix, "tag", slug, "index.html");
       await ensureDir(dirname(outputPath));
@@ -487,7 +492,7 @@ async function buildTagPages(
     siteDescription: config.site.description,
   });
 
-  const output = injectWebComponentScripts(renderPage(baseLayout, {
+  let output = injectWebComponentScripts(renderPage(baseLayout, {
     route: `/${urlPrefix}/tag`,
     title: tagsIndexTitle,
     description: tagsIndexDescription,
@@ -515,6 +520,7 @@ async function buildTagPages(
     ],
     year,
   }), assets);
+  output = await applyPageFontSubset(output);
 
   const outputPath = join(config.dirs.dist, urlPrefix, "tag", "index.html");
   await ensureDir(dirname(outputPath));
@@ -539,7 +545,7 @@ export async function buildCollection(
   const posts = await loadPostsFromDir(srcDir);
 
   if (indexLayout) {
-    const output = buildCollectionIndex(posts, coll, urlPrefix, baseLayout, indexLayout, assets, year);
+    const output = await buildCollectionIndex(posts, coll, urlPrefix, baseLayout, indexLayout, assets, year);
     const outputPath = join(config.dirs.dist, urlPrefix, "index.html");
     await ensureDir(dirname(outputPath));
     await writeFileContent(outputPath, output);

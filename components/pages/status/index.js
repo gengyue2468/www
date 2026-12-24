@@ -2,7 +2,19 @@ import { bindDropdownChoices, el as element } from "../../ui/dom.js";
 import { MarqueeController } from "../../ui/marquee.js";
 import { notifyError } from "../../ui/toast.js";
 import { HttpError, apiJson } from "../../ui/request.js";
-import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from "./render.js";
+import { formatShortDateTime, renderMonitor, stateInfo } from "./render.js";
+
+const INCIDENT_RENDERER_URL = "__STATUS_INCIDENT_RENDERER_URL__";
+let incidentRendererModule;
+const loadIncidentRenderer = () => {
+  if (!incidentRendererModule) {
+    incidentRendererModule = import(INCIDENT_RENDERER_URL).catch(error => {
+      incidentRendererModule = null;
+      throw error;
+    });
+  }
+  return incidentRendererModule;
+};
 
 (() => {
   const tagName = "status-page";
@@ -73,7 +85,10 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       this.retry.addEventListener("click", () => { void this.load(); }, { signal: this.controller.signal });
       this.historyPrev?.addEventListener("click", () => this.moveIncidentPage(-1), { signal: this.controller.signal });
       this.historyNext?.addEventListener("click", () => this.moveIncidentPage(1), { signal: this.controller.signal });
-      this.historyRetry?.addEventListener("click", () => { void this.loadIncidents(this.incidentRetryCursor, this.incidentRetryPage); }, { signal: this.controller.signal });
+      this.historyRetry?.addEventListener("click", () => {
+        if (this.incidentRendererRetry) void this.renderIncidents();
+        else void this.loadIncidents(this.incidentRetryCursor, this.incidentRetryPage);
+      }, { signal: this.controller.signal });
       void this.load();
     }
 
@@ -86,6 +101,7 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       this.controller = null;
       this.loading = false;
       this.incidentLoading = false;
+      this.incidentRenderVersion = (this.incidentRenderVersion || 0) + 1;
       clearTimeout(this.refreshTimer);
       this.refreshTimer = null;
     }
@@ -227,7 +243,7 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       if (this.incidentPages?.[index]) {
         this.incidentPageIndex = index;
         this.historyRetry.hidden = true;
-        this.renderIncidents();
+        void this.renderIncidents();
       } else {
         const page = this.incidentPages?.[this.incidentPageIndex || 0];
         if (direction === 1 && page?.hasMore) void this.loadIncidents(page.nextCursor, index);
@@ -268,13 +284,14 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
         }
         this.incidentLoaded = true;
         this.historyRetry.hidden = true;
-        this.renderIncidents();
+        void this.renderIncidents(controller);
       } catch (error) {
         if (request.signal.aborted || this.controller !== controller) return;
         if (cursor !== null && error instanceof HttpError && (error.status === 400 || error.status === 409)) {
           restart = true;
           return;
         }
+        this.incidentRendererRetry = false;
         this.incidentRetryCursor = cursor;
         this.incidentRetryPage = pageIndex;
         this.historyMessage.textContent = this.incidentLoaded ? "Could not update announcements. Showing available results." : "Announcements unavailable.";
@@ -299,7 +316,24 @@ import { formatShortDateTime, renderIncident, renderMonitor, stateInfo } from ".
       }
     }
 
-    renderIncidents() {
+    async renderIncidents(controller = this.controller) {
+      if (!controller || this.controller !== controller) return;
+      const version = (this.incidentRenderVersion || 0) + 1;
+      this.incidentRenderVersion = version;
+      let renderIncident;
+      try {
+        ({ renderIncident } = await loadIncidentRenderer());
+      } catch (error) {
+        if (this.controller !== controller || this.incidentRenderVersion !== version) return;
+        this.incidentRendererRetry = true;
+        this.historyMessage.textContent = "Announcements unavailable.";
+        this.historyRetry.hidden = false;
+        notifyError("Failed to load announcements.", error);
+        return;
+      }
+      if (this.controller !== controller || this.incidentRenderVersion !== version) return;
+      this.incidentRendererRetry = false;
+      this.historyRetry.hidden = true;
       for (const marquee of this.marquees || []) marquee.disconnect();
       this.marquees = [];
       const mountIncident = (container, item) => {

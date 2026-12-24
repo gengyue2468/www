@@ -10,6 +10,7 @@ import type { AssetManifest, FrontMatter } from "../types.js";
 import { buildMetaDescription, escapeHtmlText, generateKeywords } from "../utils/seo.js";
 import config from "../config.js";
 import { generateIssoCommentsHTML } from "../extensions/comments.js";
+import { applyPageFontSubset } from "../utils/fonts.js";
 
 function buildPageOutput(
   baseLayout: string,
@@ -31,7 +32,7 @@ function buildPageOutput(
   }
 ): string {
   const pageTitle = route === "/" ? config.site.title : `${title} / ${config.site.title}`;
-  
+
   return renderPage(baseLayout, {
     route,
     title: pageTitle,
@@ -101,10 +102,11 @@ export async function buildPage(
   const markdownPath = Object.hasOwn(config.routes, route)
     ? route === "/" ? "/index.md" : `${route}.md`
     : null;
+  const usesApi = route === "/" || commentsEnabled || /<(?:vps-page|memos-feed|status-page|track-page|dev-page|smokeping-page|now-playing-card|recent-tracks)\b/.test(html);
   const headLinks = [
     markdownPath ? markdownAlternateLink(markdownPath) : "",
     hasMathHtml(html) ? mathStylesheet(assets.katexStylesheetHref) : "",
-    route === "/" ? '<link rel="preconnect" href="https://api.gy.run" />' : "",
+    usesApi ? '<link rel="preconnect" href="https://api.gy.run" />' : "",
   ].filter(Boolean).join("\n    ");
   const contentData = {
     title: escapeHtmlText(title),
@@ -133,6 +135,7 @@ export async function buildPage(
 
   output = await applyAfterHooks(hooks, "page", route, output);
   output = injectWebComponentScripts(output, assets);
+  output = await applyPageFontSubset(output);
 
   let outputPath: string;
   if (route === "/") {

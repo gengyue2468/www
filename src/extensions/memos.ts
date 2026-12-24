@@ -1,5 +1,6 @@
 import type { Plugin } from "./plugin.js";
 import { bundleClientScript } from "../utils/bundle-client.js";
+import { emitLazyClientModule } from "../utils/client-scripts.js";
 
 export const memosPlugin: Plugin = {
   name: "memos-feed",
@@ -8,6 +9,14 @@ export const memosPlugin: Plugin = {
     key: "memos-feed",
     fileName: "memos-feed",
     sourcePath: "pages/memos/index.js",
-    transform: source => bundleClientScript(source, "pages/memos/index.js"),
+    transform: async source => {
+      const withRenderer = await emitLazyClientModule(
+        "memos-markdown",
+        "pages/memos/markdown.js",
+        "__MEMOS_MARKDOWN_URL__",
+        source,
+      );
+      return bundleClientScript(withRenderer, "pages/memos/index.js");
+    },
   }],
 };

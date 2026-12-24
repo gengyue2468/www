@@ -8,6 +8,7 @@ import { sidenotePlugin } from "./sidenotes.js";
 import { commentsPlugin } from "./comments.js";
 import { codeBlockPlugin } from "./code-block.js";
 import { imageViewerPlugin } from "./image-viewer.js";
+import { responsiveImagesPlugin } from "./responsive-images.js";
 import { contentTabsPlugin } from "./content-tabs.js";
 import { tablesPlugin } from "./tables.js";
 import { dropdownPlugin } from "./dropdown.js";
@@ -37,6 +38,7 @@ export function registerBuiltInPlugins(): void {
     sidenotePlugin,
     commentsPlugin,
     codeBlockPlugin,
+    responsiveImagesPlugin,
     imageViewerPlugin,
     tablesPlugin,
     dropdownPlugin,
