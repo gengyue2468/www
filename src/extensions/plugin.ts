@@ -26,6 +26,15 @@ export interface BuildHooks {
   afterRenderPost?: (slug: string, html: string) => Promise<string> | string;
 }
 
+export interface PreloadResource {
+  href: string;
+  /** Defaults to "modulepreload" for component modules and "preload" when `as` is set. */
+  rel?: "preload" | "modulepreload";
+  as?: string;
+  type?: string;
+  crossorigin?: boolean | "anonymous" | "use-credentials";
+}
+
 export interface ClientScriptDefinition {
   key: string;
   fileName: string;
@@ -36,6 +45,8 @@ export interface ClientScriptDefinition {
   transform?: (source: string, assets: AssetManifest) => string | Promise<string>;
   /** Static HTML template constants to optimize before JS minification. */
   htmlTemplateConstants?: readonly string[];
+  /** Additional runtime dependencies to preload when the script is used on a page. */
+  preloadResources?: (assets: AssetManifest) => readonly PreloadResource[];
 }
 
 export interface WebComponentDefinition {
@@ -160,28 +171,61 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function injectWebComponentScripts(html: string, assets: AssetManifest): string {
-  const scriptKeys = new Set(
-    plugins
-    .flatMap(plugin => plugin.webComponents || [])
-    .filter(component => new RegExp(`<${escapeRegExp(component.tagName)}(?=[\\s>/])`, "i").test(html))
-    .map(component => component.scriptKey)
-  );
+function renderPreloadLink(resource: PreloadResource): string {
+  const rel = resource.rel ?? (resource.as ? "preload" : "modulepreload");
+  const attributes = [
+    `rel="${rel}"`,
+    `href="${escapeHtmlAttr(resource.href)}"`,
+  ];
+  if (resource.as) attributes.push(`as="${escapeHtmlAttr(resource.as)}"`);
+  if (resource.type) attributes.push(`type="${escapeHtmlAttr(resource.type)}"`);
+  if (resource.crossorigin === true) {
+    attributes.push('crossorigin="anonymous"');
+  } else if (typeof resource.crossorigin === "string") {
+    attributes.push(`crossorigin="${escapeHtmlAttr(resource.crossorigin)}"`);
+  }
+  return `<link ${attributes.join(" ")} />`;
+}
 
-  const scripts = [...scriptKeys].map(key => {
+export function injectWebComponentScripts(html: string, assets: AssetManifest): string {
+  const matchedComponents = plugins
+    .flatMap(plugin => plugin.webComponents || [])
+    .filter(component => new RegExp(`<${escapeRegExp(component.tagName)}(?=[\\s>/])`, "i").test(html));
+  const scriptKeys = new Set(matchedComponents.map(component => component.scriptKey));
+  if (scriptKeys.size === 0) return html;
+
+  const definitions = new Map(getClientScriptDefinitions().map(definition => [definition.key, definition]));
+  const scripts: string[] = [];
+  const preloads = new Map<string, PreloadResource>();
+
+  for (const key of scriptKeys) {
     const src = assets.scripts[key];
     if (!src) {
       throw new AppError(`Missing emitted client script '${key}'`, ErrorCode.BUILD_ERROR, { key });
     }
-    return `<script type="module" src="${escapeHtmlAttr(src)}"></script>`;
-  });
+    scripts.push(`<script type="module" src="${escapeHtmlAttr(src)}"></script>`);
 
-  if (scripts.length === 0) return html;
+    const preloadCandidates: PreloadResource[] = [
+      { href: src, rel: "modulepreload" },
+      ...(definitions.get(key)?.preloadResources?.(assets) || []),
+    ];
+    for (const resource of preloadCandidates) {
+      if (!resource.href) continue;
+      const preloadKey = `${resource.rel || (resource.as ? "preload" : "modulepreload")}\0${resource.href}`;
+      preloads.set(preloadKey, resource);
+    }
+  }
+
+  const preloadMarkup = [...preloads.values()].map(renderPreloadLink).join("\n    ");
+  const headClose = html.search(/<\/head>/i);
+  const withPreloads = headClose === -1
+    ? `${preloadMarkup}\n${html}`
+    : `${html.slice(0, headClose)}    ${preloadMarkup}\n${html.slice(headClose)}`;
 
   const injected = scripts.join("\n");
-  const bodyEnd = html.lastIndexOf("</body>");
-  if (bodyEnd === -1) return `${html}\n${injected}`;
-  return `${html.slice(0, bodyEnd)}${injected}\n${html.slice(bodyEnd)}`;
+  const bodyEnd = withPreloads.lastIndexOf("</body>");
+  if (bodyEnd === -1) return `${withPreloads}\n${injected}`;
+  return `${withPreloads.slice(0, bodyEnd)}${injected}\n${withPreloads.slice(bodyEnd)}`;
 }
 
 type HookFn<A, R> = (arg: A) => R | Promise<R>;

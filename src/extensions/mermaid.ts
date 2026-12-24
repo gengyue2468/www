@@ -30,6 +30,10 @@ export const mermaidPlugin: Plugin = {
       if (!source.includes(placeholder)) throw new Error("Mermaid runtime placeholder is missing");
       return source.replaceAll(placeholder, JSON.stringify(src));
     },
+    preloadResources: assets => {
+      const runtime = assets.scripts["mermaid-runtime"];
+      return runtime ? [{ href: runtime, rel: "modulepreload" }] : [];
+    },
   }],
   webComponents: [{
     tagName: COMPONENT_TAG,

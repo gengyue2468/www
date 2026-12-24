@@ -30,6 +30,15 @@ export const commentsPlugin: Plugin = {
     fileName: "isso-comments",
     sourcePath: "article/comments.js",
     transform: source => bundleClientScript(source, "article/comments.js"),
+    preloadResources: () => {
+      if (!config.isso.enabled) return [];
+      return [
+        { href: config.isso.scriptUrl, rel: "preload", as: "script" },
+        ...(config.isso.cap.enabled
+          ? [{ href: config.isso.cap.widgetScriptUrl, rel: "preload" as const, as: "script" }]
+          : []),
+      ];
+    },
   }],
   webComponents: [{
     tagName: COMPONENT_TAG,
