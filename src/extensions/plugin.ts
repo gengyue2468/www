@@ -169,10 +169,6 @@ export function getClientScriptDefinitions(): ClientScriptDefinition[] {
   return plugins.flatMap(plugin => plugin.clientScripts || []);
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 function renderPreloadLink(resource: PreloadResource): string {
   const rel = resource.rel ?? (resource.as ? "preload" : "modulepreload");
   const attributes = [
@@ -190,11 +186,48 @@ function renderPreloadLink(resource: PreloadResource): string {
 }
 
 export function injectWebComponentScripts(html: string, assets: AssetManifest): string {
-  const matchedComponents = plugins
-    .flatMap(plugin => plugin.webComponents || [])
-    .filter(component => new RegExp(`<${escapeRegExp(component.tagName)}(?=[\\s>/])`, "i").test(html));
-  const scriptKeys = new Set(matchedComponents.map(component => component.scriptKey));
-  if (scriptKeys.size === 0) return html;
+  const components = plugins.flatMap(plugin => plugin.webComponents || []);
+  if (components.length === 0) return html;
+
+  const byTag = new Map(components.map(component => [component.tagName.toLowerCase(), component]));
+  const visibleTags = new Set<string>();
+  const templateTags = new Set<string>();
+  let templateDepth = 0;
+  const scanner = new HTMLRewriter();
+  scanner.on("template", {
+    element(element) {
+      templateDepth++;
+      element.onEndTag(() => {
+        templateDepth = Math.max(0, templateDepth - 1);
+      });
+    },
+  });
+  scanner.on("*", {
+    element(element) {
+      const tag = element.tagName.toLowerCase();
+      if (!byTag.has(tag)) return;
+      if (templateDepth > 0) templateTags.add(tag);
+      else visibleTags.add(tag);
+    },
+  });
+  scanner.transform(html);
+
+  const scriptKeys = new Set<string>();
+  for (const tag of visibleTags) scriptKeys.add(byTag.get(tag)!.scriptKey);
+
+  const lazyScripts = new Map<string, string>();
+  for (const tag of templateTags) {
+    if (visibleTags.has(tag)) continue;
+    const scriptKey = byTag.get(tag)!.scriptKey;
+    if (scriptKeys.has(scriptKey)) continue;
+    const src = assets.scripts[scriptKey];
+    if (!src) {
+      throw new AppError(`Missing emitted client script '${scriptKey}'`, ErrorCode.BUILD_ERROR, { key: scriptKey });
+    }
+    lazyScripts.set(tag, src);
+  }
+
+  if (scriptKeys.size === 0 && lazyScripts.size === 0) return html;
 
   const definitions = new Map(getClientScriptDefinitions().map(definition => [definition.key, definition]));
   const scripts: string[] = [];
@@ -220,9 +253,18 @@ export function injectWebComponentScripts(html: string, assets: AssetManifest): 
 
   const preloadMarkup = [...preloads.values()].map(renderPreloadLink).join("\n    ");
   const headClose = html.search(/<\/head>/i);
-  const withPreloads = headClose === -1
-    ? `${preloadMarkup}\n${html}`
-    : `${html.slice(0, headClose)}    ${preloadMarkup}\n${html.slice(headClose)}`;
+  const withPreloads = !preloadMarkup
+    ? html
+    : headClose === -1
+      ? `${preloadMarkup}\n${html}`
+      : `${html.slice(0, headClose)}    ${preloadMarkup}\n${html.slice(headClose)}`;
+
+  if (lazyScripts.size > 0) {
+    // <tabbed-view> reads this map after cloning a <template> to load only the
+    // component scripts needed by that panel.
+    const mapJson = JSON.stringify(Object.fromEntries(lazyScripts)).replace(/</g, "\\u003c");
+    scripts.unshift(`<script type="application/json" id="lazy-component-scripts">${mapJson}</script>`);
+  }
 
   const injected = scripts.join("\n");
   const bodyEnd = withPreloads.lastIndexOf("</body>");

@@ -14,4 +14,5 @@ tests
 .DS_Store
 *.log
 bun.lockb
+pnpm-lock.yaml
 .build-cache.json

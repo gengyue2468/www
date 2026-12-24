@@ -8,6 +8,7 @@ import { sidenotePlugin } from "./sidenotes.js";
 import { commentsPlugin } from "./comments.js";
 import { codeBlockPlugin } from "./code-block.js";
 import { imageViewerPlugin } from "./image-viewer.js";
+import { ttydTerminalPlugin } from "./ttyd-terminal.js";
 import { responsiveImagesPlugin } from "./responsive-images.js";
 import { contentTabsPlugin } from "./content-tabs.js";
 import { tabbedViewPlugin } from "./tabbed-view.js";
@@ -22,9 +23,6 @@ import { statusPlugin } from "./status.js";
 import { vpsPlugin } from "./vps.js";
 import { trackPlugin } from "./track.js";
 import { smokepingPlugin } from "./smokeping.js";
-import { networkPlugin } from "./network.js";
-import { nowPlugin } from "./now.js";
-import { aboutPlugin } from "./about.js";
 import { devPlugin } from "./dev.js";
 
 let registered = false;
@@ -46,6 +44,7 @@ export function registerBuiltInPlugins(): void {
     codeBlockPlugin,
     responsiveImagesPlugin,
     imageViewerPlugin,
+    ttydTerminalPlugin,
     tablesPlugin,
     dropdownPlugin,
     siteNavPlugin,
@@ -57,9 +56,6 @@ export function registerBuiltInPlugins(): void {
     vpsPlugin,
     trackPlugin,
     smokepingPlugin,
-    networkPlugin,
-    nowPlugin,
-    aboutPlugin,
     devPlugin,
   ]) {
     registerPlugin(plugin);

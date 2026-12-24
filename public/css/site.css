@@ -364,6 +364,43 @@ tabbed-view {
   display: block;
 }
 
+tabbed-view .tabs-container > .tabs {
+  margin-top: 0;
+}
+
+/* Actions on a tabbed page sits on the same row as the tab bar. */
+tabbed-view .tabs-container {
+  position: relative;
+  --tab-actions-width: 7.5rem;
+  --tab-actions-gap: 0.6rem;
+}
+
+tabbed-view .tabs-container > .post-actions {
+  position: absolute;
+  top: 0.25rem;
+  right: calc(100% - var(--width-content));
+  z-index: 30;
+  float: none;
+  margin: 0;
+}
+
+/* Keep the scrolling tab strip to the left of Actions so long tab rows never
+   slide underneath the trigger. tabbed-view measures Actions into
+   --tab-actions-width; the fallback matches the trigger's rendered size. */
+tabbed-view .tabs-container > .post-actions ~ content-tabs > .tab-list {
+  width: calc(var(--width-content) - var(--tab-actions-width) - var(--tab-actions-gap));
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+tabbed-view .tabs-container > content-tabs > .tab-list {
+  font-size: var(--font-size-nav);
+}
+
+tabbed-view .tabs-container > content-tabs > .tab-list > button[role="tab"] {
+  font-size: inherit;
+}
+
 .nav-dropdown-menu {
   display: none;
   position: absolute;
@@ -501,6 +538,57 @@ site-dropdown[data-positioned] > details > .nav-dropdown-menu {
   visibility: visible;
 }
 
+/* No-JS fallback: keep raw menu links readable and aligned with navigation. */
+site-dropdown:not([data-enhanced]) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.25rem;
+}
+
+site-dropdown:not([data-enhanced])::before {
+  content: attr(label);
+  display: inline-block;
+  padding: 0.2rem 0.5rem 0.2rem 0;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+site-dropdown[active]:not([data-enhanced])::before {
+  color: inherit;
+  font-weight: bold;
+}
+
+site-dropdown:not([data-enhanced]) .nav-dropdown-group {
+  display: contents;
+}
+
+site-dropdown:not([data-enhanced]) > a,
+site-dropdown:not([data-enhanced]) > button,
+site-dropdown:not([data-enhanced]) .nav-dropdown-group > a,
+site-dropdown:not([data-enhanced]) .nav-dropdown-group > button {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+site-dropdown:not([data-enhanced]) > a:hover,
+site-dropdown:not([data-enhanced]) > button:hover,
+site-dropdown:not([data-enhanced]) .nav-dropdown-group > a:hover,
+site-dropdown:not([data-enhanced]) .nav-dropdown-group > button:hover {
+  background: var(--surface-hover);
+}
+
+site-dropdown:not([data-enhanced]) a[aria-current="page"] {
+  font-weight: bold;
+}
+
 /* Post header, actions, TOC, and navigation */
 .post-date,
 .post-date-inline {
@@ -535,22 +623,68 @@ site-dropdown[data-positioned] > details > .nav-dropdown-menu {
   white-space: nowrap;
 }
 
+/* Actions floats inside the text column so copy wraps around it instead of
+   reserving a row. Its trigger mirrors the navigation Menu button. */
 .post-actions {
   position: relative;
-  display: block;
-  flex: 0 0 auto;
+  z-index: 20;
+  float: right;
   width: auto;
-  margin: 0 0 0 auto;
+  margin: 0 calc(100% - var(--width-content)) 0.8rem 1rem;
+  color: var(--ink);
+  font-size: var(--font-size-nav);
   font-style: normal;
+  line-height: 1.4;
+}
+
+/* Article headers with a date row keep Actions at the right edge of that row,
+   matching the trigger height used everywhere else. */
+.post-date .post-actions {
+  float: none;
+  flex: 0 0 auto;
+  margin: 0;
 }
 
 .post-actions-button {
   z-index: 100;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+.post-actions-button .ui-list-icon {
+  flex: none;
+}
+
+.post-actions-button:hover {
+  background: var(--surface-hover);
 }
 
 .post-actions-button:focus-visible {
   outline: 2px solid currentColor;
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+
+/* Component layouts that cannot wrap lines start below the floated trigger
+   instead of being narrowed by its margin box. */
+.post-actions + tabbed-view,
+.post-actions + .ui-editorial {
+  clear: both;
 }
 
 .post-actions .nav-dropdown-menu,
@@ -748,6 +882,24 @@ details > *:not(summary) {
 .tag-size-3 { font-size: calc(var(--font-size-body) * 1.3); }
 
 /* Collection index (/blog, /logbook): keep list geometry, place tags in desktop sidenote */
+.collection-year-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin: var(--spacing-h3-top) 0 var(--spacing-h3-bottom);
+}
+
+.collection-year-header > h3 {
+  margin: 0;
+}
+
+.collection-year-header .post-actions {
+  float: none;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 .collection-main > ul {
   width: 100%;
   box-sizing: border-box;
@@ -762,7 +914,8 @@ details > *:not(summary) {
 }
 
 @media (min-width: 761px) {
-  .collection-main > h3:first-child {
+  .collection-main > h3:first-child,
+  .collection-main > .collection-year-header:first-child {
     margin-top: 0.5rem;
   }
 
@@ -1040,6 +1193,23 @@ code-block > pre.ansi-block ~ .code-copy {
   overflow-x: auto;
   gap: 0;
   margin-bottom: 0.5rem;
+  overscroll-behavior-x: contain;
+}
+
+/* Edge fades hint at hidden tabs while staying out of the scroll geometry. */
+content-tabs[data-overflow-end]:not([data-overflow-start]) > .tab-list {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 1.25rem);
+  mask-image: linear-gradient(to left, transparent, #000 1.25rem);
+}
+
+content-tabs[data-overflow-start]:not([data-overflow-end]) > .tab-list {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.25rem);
+  mask-image: linear-gradient(to right, transparent, #000 1.25rem);
+}
+
+content-tabs[data-overflow-start][data-overflow-end] > .tab-list {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 1.25rem), transparent);
 }
 
 .tab-list > [role="tab"],
@@ -1222,6 +1392,11 @@ picture {
 
 .ttyd-terminal:has(> iframe[inert]) {
   cursor: pointer;
+}
+
+.ttyd-terminal:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 0.25rem;
 }
 
 .ttyd-terminal iframe {
@@ -1520,8 +1695,29 @@ label.margin-toggle:has(+ input.margin-toggle:focus-visible) {
     width: 100%;
   }
 
-  .post-actions-button {
-    font-size: 1.2rem;
+  .post-actions {
+    margin-right: 0;
+    margin-left: 0.75rem;
+  }
+
+  .post-date .post-actions {
+    margin: 0;
+  }
+
+  tabbed-view .tabs-container > .post-actions {
+    top: 0.2rem;
+    right: 0;
+  }
+
+  tabbed-view .tabs-container > .post-actions + content-tabs > .tab-list {
+    width: calc(100% + 9.52381% - var(--tab-actions-width) - var(--tab-actions-gap));
+    max-width: none;
+    margin-left: -9.52381%;
+    margin-right: 0;
+    padding-left: 9.52381%;
+    padding-right: 0;
+    scroll-padding-left: 9.52381%;
+    scroll-padding-right: 0;
   }
 
   .post-nav {

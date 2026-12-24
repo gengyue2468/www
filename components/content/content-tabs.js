@@ -1,3 +1,6 @@
+// <content-tabs> is the reusable tab UI: it manages ARIA selection, panel
+// visibility, and keyboard navigation, then emits content-tabs:change.
+// Page-level URL sync and lazy mounting belong to <tabbed-view>.
 (() => {
   const tagName = "content-tabs";
   if (customElements.get(tagName)) return;
@@ -18,6 +21,22 @@
       );
       if (tabs.length === 0) return;
 
+      const revealTab = tab => {
+        if (!tab || list.scrollWidth <= list.clientWidth) return;
+        const listRect = list.getBoundingClientRect();
+        const style = getComputedStyle(list);
+        const leftEdge = listRect.left + parseFloat(style.paddingLeft);
+        const rightEdge = listRect.right - parseFloat(style.paddingRight);
+        const tabRect = tab.getBoundingClientRect();
+        const margin = 20;
+        let delta = 0;
+        if (tabRect.left < leftEdge + margin) delta = tabRect.left - leftEdge - margin;
+        else if (tabRect.right > rightEdge - margin) delta = tabRect.right - rightEdge + margin;
+        if (!delta) return;
+        const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        list.scrollBy({ left: delta, behavior: reduceMotion ? "auto" : "smooth" });
+      };
+
       const activate = (tab, moveFocus = false) => {
         for (const item of tabs) {
           const selected = item === tab;
@@ -26,8 +45,19 @@
           const panel = panels.get(item.getAttribute("aria-controls") || "");
           if (panel) panel.hidden = !selected;
         }
+        revealTab(tab);
         this.dispatchEvent(new CustomEvent("content-tabs:change", { bubbles: true }));
         if (moveFocus) tab.focus();
+      };
+
+      const updateOverflow = () => {
+        const max = list.scrollWidth - list.clientWidth;
+        const overflowing = max > 1;
+        const atStart = list.scrollLeft <= 1;
+        const atEnd = list.scrollLeft >= max - 1;
+        this.toggleAttribute("data-overflow", overflowing);
+        this.toggleAttribute("data-overflow-start", overflowing && !atStart);
+        this.toggleAttribute("data-overflow-end", overflowing && !atEnd);
       };
 
       const selected = tabs.find(tab => tab.getAttribute("aria-selected") === "true") || tabs[0];
@@ -35,6 +65,28 @@
 
       this.tabController = new AbortController();
       const options = { signal: this.tabController.signal };
+      this.tabController.signal.addEventListener("abort", () => {
+        this.removeAttribute("data-overflow");
+        this.removeAttribute("data-overflow-start");
+        this.removeAttribute("data-overflow-end");
+      }, { once: true });
+
+      list.addEventListener("scroll", updateOverflow, { ...options, passive: true });
+      list.addEventListener("focusin", event => {
+        if (event.target instanceof HTMLButtonElement && tabs.includes(event.target)) revealTab(event.target);
+      }, options);
+      if (typeof ResizeObserver === "function") {
+        const resizeObserver = new ResizeObserver(updateOverflow);
+        resizeObserver.observe(list);
+        this.tabController.signal.addEventListener("abort", () => resizeObserver.disconnect(), { once: true });
+      }
+      if (typeof MutationObserver === "function") {
+        const mutationObserver = new MutationObserver(updateOverflow);
+        mutationObserver.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+        this.tabController.signal.addEventListener("abort", () => mutationObserver.disconnect(), { once: true });
+      }
+      document.fonts?.ready.then(updateOverflow);
+      updateOverflow();
 
       list.addEventListener("click", event => {
         const target = event.target;

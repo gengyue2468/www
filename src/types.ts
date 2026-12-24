@@ -21,6 +21,8 @@ export interface DirsConfig {
 
 export interface AssetManifest {
   stylesheetHref: string;
+  commentsStylesheetHref: string;
+  pagesStylesheetHref: string;
   fontStylesheetHref: string;
   katexStylesheetHref: string;
   scripts: Record<string, string>;

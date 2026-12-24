@@ -21,9 +21,21 @@ import { requestJson } from "../../ui/request.js";
   const trackKey = (track, index) => `${track?.trackId || track?.name || "track"}:${track?.playedAt || "unknown"}:${index}`;
   const hashKey = value => fnv1a(value);
 
+  const TEMPLATE = `
+    <div class="track-list" data-track-list></div>
+    <p class="track-message" data-track-message role="status" aria-live="polite">Loading tracks…</p>
+    <div class="track-sentinel" data-track-sentinel aria-hidden="true" hidden></div>
+    <div class="track-controls">
+      <button class="ui-link-btn" data-track-retry type="button" hidden>Retry</button>
+    </div>`;
+
   class TrackPage extends HTMLElement {
     connectedCallback() {
       if (this.controller) return;
+      if (!this.built) {
+        this.built = true;
+        this.innerHTML = TEMPLATE;
+      }
       this.list = this.querySelector("[data-track-list]");
       this.message = this.querySelector("[data-track-message]");
       this.sentinel = this.querySelector("[data-track-sentinel]");

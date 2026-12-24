@@ -10,9 +10,9 @@ import { generateIssoCommentsHTML } from "../extensions/comments.js";
 import { hasMathHtml, mathStylesheet } from "../extensions/math.js";
 import { renderPage, applyHooks, applyAfterHooks, markdownAlternateLink } from "../utils/page-render.js";
 import { injectWebComponentScripts, type BuildHooks } from "../extensions/plugin.js";
-import { buildMetaDescription, escapeHtmlAttr, escapeHtmlText, generateKeywords } from "../utils/seo.js";
+import { buildMetaDescription, escapeHtmlText, generateKeywords } from "../utils/seo.js";
 import { assertSafePathSegment, joinUrlPath } from "../utils/url.js";
-import { renderDropdown } from "../extensions/dropdown.js";
+import { renderPageActions } from "../extensions/post-actions.js";
 import { buildTagIndex, getTagDefinition, sortPostsByDate, validatePostTags, type TagGroup } from "../utils/tags.js";
 import type { TagName } from "../taxonomy.js";
 import { AppError, ErrorCode, isENOENT, errorReporter } from "../utils/errors.js";
@@ -80,28 +80,7 @@ function generatePostNavigationHTML(prevPost: PostWithContent | null, nextPost: 
   return `<nav class="post-nav" aria-label="文章导航">${previous}${next}</nav>`;
 }
 
-function generatePostActionsHTML(markdownPath: string, pagePath: string, commentHref?: string): string {
-  const markdownUrl = `${config.site.url}${markdownPath}`;
-  const pageUrl = `${config.site.url}${pagePath}`;
-  const prompt = `Please read this article and summarize its key points: ${markdownUrl}`;
-  const link = (label: string, href: string, attributes = "") =>
-    `<a href="${escapeHtmlAttr(href)}"${attributes}>${escapeHtmlText(label)}</a>`;
-  const external = ' target="_blank" rel="noopener noreferrer"';
-
-  const menu = `
-      ${link("View Markdown", markdownPath)}
-      ${link("Copy Markdown", markdownPath, ' data-copy-markdown data-dropdown-keep-open rel="nofollow"')}
-      ${link("Copy URL", pageUrl, ' data-copy-url data-dropdown-keep-open rel="nofollow"')}
-      ${link("Ask ChatGPT", `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`, external)}
-      ${link("Ask Claude", `https://claude.ai/new?q=${encodeURIComponent(prompt)}`, external)}
-      ${link("Ask Gemini", `https://gemini.google.com/app?prompt=${encodeURIComponent(prompt)}`, external)}
-      ${link("Ask Grok", `https://grok.com/?q=${encodeURIComponent(prompt)}`, external)}
-      ${link("Ask DeepSeek", `https://chat.deepseek.com/?q=${encodeURIComponent(prompt)}`, external)}
-      ${commentHref ? link("Comment this post", commentHref) : ""}`;
-  return `<post-actions class="post-actions">${renderDropdown("Actions", menu, { triggerClass: "post-actions-button" })}</post-actions>`;
-}
-
-function generatePostsListHTML(posts: Post[], urlPrefix: string): string {
+function generatePostsListHTML(posts: Post[], urlPrefix: string, actionsHtml = ""): string {
   if (posts.length === 0) return "<p>No posts found.</p>";
 
   const postsByYear: Record<string, Post[]> = {};
@@ -117,9 +96,17 @@ function generatePostsListHTML(posts: Post[], urlPrefix: string): string {
   });
 
   const parts: string[] = [];
+  let headerActions = actionsHtml;
   for (const year of years) {
     const yearPosts = postsByYear[year];
-    if (year) parts.push(`<h3>${year}</h3>`);
+    if (year) {
+      if (headerActions) {
+        parts.push(`<div class="collection-year-header"><h3>${escapeHtmlText(year)}</h3>${headerActions}</div>`);
+        headerActions = "";
+      } else {
+        parts.push(`<h3>${escapeHtmlText(year)}</h3>`);
+      }
+    }
     parts.push('<ul class="posts-list">');
     for (const post of yearPosts) {
       parts.push(`<li class="post-item">`);
@@ -131,6 +118,7 @@ function generatePostsListHTML(posts: Post[], urlPrefix: string): string {
     }
     parts.push("</ul>");
   }
+  if (headerActions) parts.unshift(headerActions);
   return parts.join("");
 }
 
@@ -200,12 +188,16 @@ async function buildCollectionIndex(
   assets: AssetManifest,
   year?: number
 ): Promise<string> {
-  const postsListHtml = posts.length > 0 ? generatePostsListHTML(posts, urlPrefix) : "<p>No posts yet.</p>";
+  const actions = renderPageActions({ pagePath: `/${urlPrefix}` });
+  const postsListHtml = posts.length > 0
+    ? generatePostsListHTML(posts, urlPrefix, actions)
+    : `${actions}<p>No posts yet.</p>`;
   const tagsHtml = coll.tags ? generateTagsHTML(buildTagIndex(posts), urlPrefix) : "";
   const bodyHtml = coll.tags ? buildCollectionEditorialHTML(postsListHtml, tagsHtml) : postsListHtml;
 
   const contentData = { 
     title: capitalize(coll.name), 
+    actions: "",
     postsList: bodyHtml 
   };
   const renderedContent = renderTemplate(indexLayout, contentData);
@@ -224,6 +216,8 @@ async function buildCollectionIndex(
     description: indexDescription,
     content: renderedContent,
     stylesheetHref: assets.stylesheetHref,
+    commentsStylesheetHref: assets.commentsStylesheetHref,
+    pagesStylesheetHref: assets.pagesStylesheetHref,
     fontStylesheetHref: assets.fontStylesheetHref,
     ogTags: { 
       title: indexTitle, 
@@ -300,13 +294,11 @@ async function buildPostPages(
     const dateClass = formattedDate ? "" : " hidden";
     const plainText = html.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
     const wordCount = `${plainText.length} 字`;
-    const sourceMdLink = config.llms?.enabled
-      ? generatePostActionsHTML(
-          markdownPath,
-          postPath(urlPrefix, post.slug),
-          commentsEnabled ? "#post-comments-title" : undefined,
-        )
-      : "";
+    const actions = renderPageActions({
+      pagePath: postPath(urlPrefix, post.slug),
+      markdownPath,
+      commentHref: commentsEnabled ? "#post-comments-title" : undefined,
+    });
     const dateSeparator = formattedDate ? " / " : "";
     const contentData = {
       title: safeTitle,
@@ -318,7 +310,7 @@ async function buildPostPages(
       toc: tocHtml,
       tags: postTagsHtml,
       navigation: navHtml,
-      sourceMdLink,
+      actions,
       comments: commentsEnabled ? generateIssoCommentsHTML(postPath(urlPrefix, post.slug), title) : "",
     };
     const renderedContent = renderTemplate(postLayout, contentData);
@@ -344,6 +336,8 @@ async function buildPostPages(
       description,
       content: renderedContent,
       stylesheetHref: assets.stylesheetHref,
+      commentsStylesheetHref: assets.commentsStylesheetHref,
+      pagesStylesheetHref: assets.pagesStylesheetHref,
       fontStylesheetHref: assets.fontStylesheetHref,
       keywords: generateKeywords(postTags),
       ogTags: {
@@ -414,10 +408,12 @@ async function buildTagPages(
 
   for (const { name: tag, slug, count, posts: taggedPosts } of tagIndex) {
     tagPromises.push((async () => {
-      const postsListHtml = generatePostsListHTML(taggedPosts, urlPrefix);
+      const actions = renderPageActions({ pagePath: `/${urlPrefix}/tag/${slug}` });
+      const postsListHtml = generatePostsListHTML(taggedPosts, urlPrefix, actions);
 
       const contentData = {
         title: `Tag: #${escapeHtmlText(tag)}`,
+        actions: "",
         tagsList: "",
         postsList: buildCollectionEditorialHTML(postsListHtml, tagNavHtml),
       };
@@ -437,6 +433,8 @@ async function buildTagPages(
         description: tagDescription,
         content: renderedContent,
         stylesheetHref: assets.stylesheetHref,
+        commentsStylesheetHref: assets.commentsStylesheetHref,
+        pagesStylesheetHref: assets.pagesStylesheetHref,
         fontStylesheetHref: assets.fontStylesheetHref,
         keywords: generateKeywords([tag]),
         ogTags: {
@@ -476,6 +474,7 @@ async function buildTagPages(
 
   const contentData = {
     title: "All Tags",
+    actions: renderPageActions({ pagePath: `/${urlPrefix}/tag` }),
     tagsList: "",
     postsList: `<div class="ui-editorial"><aside class="ui-editorial-aside collection-summary-aside" aria-label="Tag summary"><p>共 ${uniqueTagCount} 个标签，${posts.length} 篇文章</p></aside><div class="ui-editorial-main collection-main"><div class="tags-cloud">${tagsCloudHtml}</div></div></div>`,
   };
@@ -495,6 +494,8 @@ async function buildTagPages(
     description: tagsIndexDescription,
     content: renderedContent,
     stylesheetHref: assets.stylesheetHref,
+    commentsStylesheetHref: assets.commentsStylesheetHref,
+    pagesStylesheetHref: assets.pagesStylesheetHref,
     fontStylesheetHref: assets.fontStylesheetHref,
     ogTags: {
       title: tagsIndexTitle,

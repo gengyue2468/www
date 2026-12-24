@@ -10,6 +10,7 @@ import type { AssetManifest, FrontMatter } from "../types.js";
 import { buildMetaDescription, escapeHtmlText, generateKeywords } from "../utils/seo.js";
 import config from "../config.js";
 import { generateIssoCommentsHTML } from "../extensions/comments.js";
+import { renderPageActions } from "../extensions/post-actions.js";
 
 function buildPageOutput(
   baseLayout: string,
@@ -38,6 +39,8 @@ function buildPageOutput(
     description,
     content: renderedContent,
     stylesheetHref: options.assets.stylesheetHref,
+    commentsStylesheetHref: options.assets.commentsStylesheetHref,
+    pagesStylesheetHref: options.assets.pagesStylesheetHref,
     fontStylesheetHref: options.assets.fontStylesheetHref,
     scripts: options.scripts || "",
     keywords: generateKeywords(options.tags),
@@ -101,15 +104,36 @@ export async function buildPage(
   const markdownPath = Object.hasOwn(config.routes, route)
     ? route === "/" ? "/index.md" : `${route}.md`
     : null;
-  const usesApi = route === "/" || commentsEnabled || /<(?:vps-page|memos-feed|status-page|track-page|dev-page|smokeping-page|now-playing-card|recent-tracks)\b/.test(html);
+  // Components inside lazy <template>s connect only after a tab is opened, so
+  // they should not trigger API preconnect on initial page load.
+  const visibleHtml = html.replace(/<template\b[^>]*>[\s\S]*?<\/template>/gi, "");
+  const usesApi = route === "/" || commentsEnabled || /<(?:vps-page|memos-feed|status-page|track-page|dev-page|smokeping-page|now-playing-card|recent-tracks)\b/.test(visibleHtml);
   const headLinks = [
     markdownPath ? markdownAlternateLink(markdownPath) : "",
     hasMathHtml(html) ? mathStylesheet(assets.katexStylesheetHref) : "",
     usesApi ? '<link rel="preconnect" href="https://api.gy.run" />' : "",
   ].filter(Boolean).join("\n    ");
+  const actions = route === "/404"
+    ? ""
+    : renderPageActions({
+        pagePath: route,
+        markdownPath: markdownPath || undefined,
+        commentHref: commentsEnabled ? "#post-comments-title" : undefined,
+      });
+  // Tabbed pages align Actions with the tab bar instead of reserving a row above it.
+  let actionsOutsideContent = actions;
+  let pageHtml = html;
+  const tabbedContainer = actions && html.trimStart().startsWith("<tabbed-view")
+    ? '<div class="tabs-container">'
+    : "";
+  if (tabbedContainer && pageHtml.includes(tabbedContainer)) {
+    pageHtml = pageHtml.replace(tabbedContainer, `${tabbedContainer}${actions}`);
+    actionsOutsideContent = "";
+  }
   const contentData = {
     title: escapeHtmlText(title),
-    content: html + (commentsEnabled ? generateIssoCommentsHTML(route, title) : ""),
+    content: pageHtml + (commentsEnabled ? generateIssoCommentsHTML(route, title) : ""),
+    actions: actionsOutsideContent,
   };
   const renderedContent = renderTemplate(contentLayout, contentData);
 

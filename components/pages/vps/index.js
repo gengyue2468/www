@@ -1,5 +1,7 @@
 import { MarqueeController, createMarquee } from "../../ui/marquee.js";
 import { bindDropdownChoices, el as element } from "../../ui/dom.js";
+import "../../ui/site-dropdown.js";
+import "../../ui/site-dialog.js";
 import { notifyError } from "../../ui/toast.js";
 import {
   bytes,
@@ -36,9 +38,80 @@ const MAP_DATA_URL = "__VPS_MAP_DATA_URL__";
   const tagName = "vps-page";
   if (customElements.get(tagName)) return;
 
+  const TEMPLATE = `
+    <div class="ui-editorial-main">
+      <div class="vps-overview">
+        <p data-vps-summary>My VPS</p>
+        <p class="vps-connection" data-vps-message role="status" aria-live="polite">Connecting…</p>
+      </div>
+      <div class="vps-nodes" data-vps-nodes></div>
+      <p class="vps-updated" data-vps-updated></p>
+      <button class="ui-link-btn" data-vps-retry type="button" hidden>Retry</button>
+      <p class="vps-empty" data-vps-empty hidden>No matching servers.</p>
+    </div>
+    <aside class="ui-editorial-aside ui-editorial-aside--sticky ui-editorial-aside--dock vps-sidebar" aria-label="Server controls">
+      <div class="ui-control">
+        <span class="ui-control-label">Sort</span>
+        <site-dropdown label="Name A–Z" aria-label="Sort servers" chevron data-vps-sort></site-dropdown>
+      </div>
+      <div class="ui-control">
+        <span class="ui-control-label">Status</span>
+        <site-dropdown label="All" aria-label="Filter servers" chevron data-vps-filter></site-dropdown>
+      </div>
+      <figure class="vps-map" data-vps-map hidden>
+        <div data-vps-map-graphic></div>
+      </figure>
+      <div class="vps-fleet" data-vps-fleet hidden aria-label="Fleet overview">
+        <div class="vps-fleet-section">
+          <h2>Resources</h2>
+          <dl>
+            <div><dt>Servers</dt><dd data-vps-fleet-servers></dd></div>
+            <div data-vps-fleet-states-row hidden><dt>Other states</dt><dd data-vps-fleet-states></dd></div>
+            <div><dt title="Regions inferred from flag emoji in server names.">Regions</dt><dd data-vps-fleet-regions></dd></div>
+            <div><dt>CPU cores</dt><dd data-vps-fleet-cores></dd></div>
+            <div><dt title="CPU usage weighted by logical CPU threads for online servers with recent data.">CPU usage</dt><dd data-vps-fleet-cpu-usage></dd></div>
+            <div><dt title="1 / 5 / 15 minute load averages per logical CPU, for online servers with recent data.">Load / CPU</dt><dd data-vps-fleet-load></dd></div>
+            <div><dt>Memory</dt><dd data-vps-fleet-memory></dd></div>
+            <div><dt>Disk</dt><dd data-vps-fleet-disk></dd></div>
+          </dl>
+        </div>
+        <div class="vps-fleet-section">
+          <h2 title="Online servers with recent node data.">Highest usage</h2>
+          <dl>
+            <div><dt>CPU</dt><dd data-vps-fleet-high-cpu></dd></div>
+            <div><dt>Memory</dt><dd data-vps-fleet-high-memory></dd></div>
+            <div><dt>Disk</dt><dd data-vps-fleet-high-disk></dd></div>
+          </dl>
+        </div>
+        <div class="vps-fleet-section">
+          <h2>Traffic</h2>
+          <dl>
+            <div><dt>Inbound</dt><dd data-vps-fleet-inbound></dd></div>
+            <div><dt>Outbound</dt><dd data-vps-fleet-outbound></dd></div>
+            <div><dt title="Sum of reported interface counters, including virtual interfaces; counters can reset.">Interface RX total</dt><dd data-vps-fleet-received></dd></div>
+            <div><dt title="Sum of reported interface counters, including virtual interfaces; counters can reset.">Interface TX total</dt><dd data-vps-fleet-sent></dd></div>
+          </dl>
+        </div>
+      </div>
+    </aside>
+    <site-dialog data-vps-map-dialog label="Expanded server map" close-label="Close map" dialog-class="vps-map-dialog">
+      <div class="vps-map-tools" aria-label="Map controls">
+        <button data-vps-map-zoom-in type="button" aria-label="Zoom in"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"></path></svg></button>
+        <button data-vps-map-zoom-out type="button" aria-label="Zoom out"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 8h10"></path></svg></button>
+        <button data-vps-map-zoom-reset type="button" aria-label="Reset map zoom"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 6V3h3M3.5 3.5A5.5 5.5 0 1 1 2.7 10"></path></svg></button>
+      </div>
+      <div data-vps-map-dialog-content></div>
+    </site-dialog>`;
+
   class VpsPage extends HTMLElement {
     connectedCallback() {
       if (this.controller) return;
+      if (!this.built) {
+        this.built = true;
+        this.classList.add("ui-editorial");
+        this.innerHTML = TEMPLATE;
+        customElements.upgrade?.(this);
+      }
       this.list = this.querySelector("[data-vps-nodes]");
       this.message = this.querySelector("[data-vps-message]");
       this.retry = this.querySelector("[data-vps-retry]");
@@ -160,6 +233,7 @@ const MAP_DATA_URL = "__VPS_MAP_DATA_URL__";
     setupMapDialog(mapRoot) {
       if (this.mapDialog || !this.map || !this.controller) return;
       const dialog = this.querySelector("[data-vps-map-dialog]");
+      if (dialog) customElements.upgrade?.(dialog);
       const content = dialog?.querySelector("[data-vps-map-dialog-content]");
       const close = dialog?.querySelector("[data-dialog-close]");
       const zoomIn = dialog?.querySelector("[data-vps-map-zoom-in]");
@@ -312,9 +386,7 @@ const MAP_DATA_URL = "__VPS_MAP_DATA_URL__";
 
     setupChoices(kind, choices) {
       const isSort = kind === "sort";
-      bindDropdownChoices(this, {
-        menuSelector: `[data-vps-${kind}-options]`,
-        labelSelector: `[data-vps-${kind}-label]`,
+      bindDropdownChoices(this.querySelector(`[data-vps-${kind}]`), {
         choices,
         value: isSort ? this.sortKey : this.filterKey,
         signal: this.controller.signal,

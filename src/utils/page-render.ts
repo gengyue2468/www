@@ -20,6 +20,8 @@ export interface RenderPageOptions {
   description: string;
   content: string;
   stylesheetHref: string;
+  commentsStylesheetHref?: string;
+  pagesStylesheetHref?: string;
   fontStylesheetHref: string;
   scripts?: string;
   keywords?: string;
@@ -44,6 +46,8 @@ export function renderPage(
     description,
     content,
     stylesheetHref,
+    commentsStylesheetHref,
+    pagesStylesheetHref,
     fontStylesheetHref,
     scripts = "",
     keywords = "",
@@ -100,6 +104,17 @@ export function renderPage(
 </script>`;
   }
 
+  const stylesheetHrefs = [stylesheetHref];
+  if (commentsStylesheetHref && /<isso-comments\b|class=["'][^"']*\bpost-comments\b/i.test(content)) {
+    stylesheetHrefs.push(commentsStylesheetHref);
+  }
+  if (pagesStylesheetHref && /<(?:memos-feed|vps-page|status-page|smokeping-page|track-page|dev-page)\b/i.test(content)) {
+    stylesheetHrefs.push(pagesStylesheetHref);
+  }
+  const stylesheetLinks = stylesheetHrefs
+    .map(href => `<link rel="stylesheet" href="${escapeHtmlAttr(href)}" />`)
+    .join("\n    ");
+
   const baseData = {
     title: escapeHtmlText(fullTitle),
     siteTitle: config.site.title,
@@ -107,7 +122,7 @@ export function renderPage(
     author: escapeHtmlAttr(config.site.author),
     year: (year || new Date().getFullYear()).toString(),
     content,
-    css: stylesheetHref,
+    css: stylesheetLinks,
     fontStylesheet: fontStylesheetHref,
     nav: renderNav(config.nav, route),
     scripts,

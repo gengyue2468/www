@@ -3,7 +3,7 @@ title: Hi 👋!
 description: gengyue 的个人站点：博客、日志、近况、网络状态与留言簿。
 ---
 
-此地属于 gengyue。这个页面目前部署在 [Berohost](https://bero-host.de/) 的 VPS 上。 [^ [10th Anniversary M](https://bero-host.de/server/prepaid-kvm-rootserver-mieten), 4x EPYC Turin vCore, 12 GB DDR5 RAM, 120 GB Nvme SSD. Frankfurt, Germany. <br /> <br /> <span class="ttyd-terminal" onclick="const f=this.querySelector('iframe[inert]');if(f){f.removeAttribute('inert');f.removeAttribute('tabindex');f.focus();}"><iframe src="https://api.gy.run/tty" title="gengyue ttyd terminal" sandbox="allow-scripts allow-same-origin" tabindex="-1" inert style="width: 100%; height: 400px;"></iframe></span> <br />]
+此地属于 gengyue。这个页面目前部署在 [Berohost](https://bero-host.de/) 的 VPS 上。 [^ [10th Anniversary M](https://bero-host.de/server/prepaid-kvm-rootserver-mieten), 4x EPYC Turin vCore, 12 GB DDR5 RAM, 120 GB Nvme SSD. Frankfurt, Germany. <ttyd-terminal src="https://api.gy.run/tty" title="gengyue ttyd terminal"></ttyd-terminal>]
 
 一些可以看的东西：
 

@@ -1,4 +1,5 @@
 import { bindDropdownChoices, el as element } from "../../ui/dom.js";
+import "../../ui/site-dropdown.js";
 import { MarqueeController } from "../../ui/marquee.js";
 import { notifyError } from "../../ui/toast.js";
 import { HttpError, apiJson } from "../../ui/request.js";
@@ -57,9 +58,48 @@ const loadIncidentRenderer = () => {
   const filterChoices = [["all", "All"], ["up", "Operational"], ["down", "Down"],
     ["unknown", "Unknown"]];
 
+  const TEMPLATE = `
+    <div class="ui-editorial-main">
+      <p class="status-message" data-status-message role="status" aria-live="polite">Loading status…</p>
+      <div class="status-overview" data-status-overview></div>
+      <section class="status-current-incidents" data-status-current hidden aria-label="Current announcements"></section>
+      <div class="status-notices" data-status-notices></div>
+      <div class="status-groups" data-status-groups></div>
+      <p class="status-updated" data-status-updated hidden></p>
+      <button class="ui-link-btn status-retry" data-status-retry type="button" hidden>Retry</button>
+      <p class="status-empty" data-status-empty hidden>No matching services.</p>
+    </div>
+    <aside class="ui-editorial-aside status-history" aria-label="Archived announcements">
+      <h2 class="ui-rule-heading">Archived announcements</h2>
+      <div data-status-history></div>
+      <p class="status-history-message" data-status-history-message role="status" aria-live="polite">Loading announcements…</p>
+      <div class="status-history-pagination" data-status-history-pagination hidden>
+        <button class="ui-link-btn" data-status-history-prev type="button">Previous</button>
+        <span data-status-history-page></span>
+        <button class="ui-link-btn" data-status-history-next type="button">Next</button>
+      </div>
+      <button class="ui-link-btn" data-status-history-retry type="button" hidden>Retry</button>
+    </aside>
+    <aside class="ui-editorial-aside ui-editorial-aside--dock status-sidebar" aria-label="Service controls">
+      <div class="ui-control">
+        <span class="ui-control-label">Sort</span>
+        <site-dropdown label="Default" aria-label="Sort services" chevron data-status-sort></site-dropdown>
+      </div>
+      <div class="ui-control">
+        <span class="ui-control-label">Status</span>
+        <site-dropdown label="All" aria-label="Filter services" chevron data-status-filter></site-dropdown>
+      </div>
+    </aside>`;
+
   class StatusPage extends HTMLElement {
     connectedCallback() {
       if (this.controller) return;
+      if (!this.built) {
+        this.built = true;
+        this.classList.add("ui-editorial");
+        this.innerHTML = TEMPLATE;
+        customElements.upgrade?.(this);
+      }
       this.heading = this.closest("section")?.querySelector(":scope > h1");
       this.overview = this.querySelector("[data-status-overview]");
       this.notices = this.querySelector("[data-status-notices]");
@@ -113,9 +153,7 @@ const loadIncidentRenderer = () => {
 
     setupChoices(kind, choices) {
       const isSort = kind === "sort";
-      bindDropdownChoices(this, {
-        menuSelector: `[data-status-${kind}-options]`,
-        labelSelector: `[data-status-${kind}-label]`,
+      bindDropdownChoices(this.querySelector(`[data-status-${kind}]`), {
         choices,
         value: isSort ? this.sortKey : this.filterKey,
         signal: this.controller.signal,

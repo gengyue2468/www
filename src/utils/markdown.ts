@@ -11,6 +11,7 @@ import { AppError, ErrorCode } from "./errors.js";
 import { getCachedRender, setCachedRender } from "./cache.js";
 import { sanitizeHtml } from "./html.js";
 import { escapeHtmlAttr, escapeHtmlText, htmlToPlainText } from "./seo.js";
+import { skipFencedCode, skipIndentedCode } from "./markdown-scan.js";
 
 let md: MarkdownIt | null = null;
 let cachedProcessors: ReturnType<typeof getMarkdownProcessors> | null = null;
@@ -92,6 +93,18 @@ export function getMarkdownIt(): MarkdownIt {
     },
   });
 
+  md.use(container, "banner", {
+    validate: (params: string) => params.trim().match(/^banner(?:\s+([A-Za-z0-9_-]+))?$/),
+    render: (tokens: any[], idx: number) => {
+      if (tokens[idx].nesting === 1) {
+        const match = tokens[idx].info.trim().match(/^banner(?:\s+([A-Za-z0-9_-]+))?$/);
+        const extraClass = match?.[1] ? ` ${match[1]}` : "";
+        return `<div class="ui-banner${extraClass}" role="note">\n`;
+      }
+      return "</div>\n";
+    },
+  });
+
   md.use(container, "embed", {
     validate: (params: string) => params.trim().match(/^embed\b/i),
     render: (tokens: any[], idx: number) => {
@@ -150,50 +163,6 @@ function parseEmbedParams(info: string): { src: string; title: string } | null {
     title: titleMatch ? getMarkdownIt().utils.escapeHtml(titleMatch[1]) : "",
   };
 }
-function skipFencedCode(text: string, index: number): number | null {
-  if (index > 0 && text[index - 1] !== "\n") return null;
-
-  const lineEnd = text.indexOf("\n", index);
-  const line = text.slice(index, lineEnd === -1 ? text.length : lineEnd);
-  const prefixMatch = line.match(/^(?: {0,3}>[ \t]?)+/);
-  const prefix = prefixMatch?.[0] || "";
-  const opening = line.slice(prefix.length).match(/^ {0,3}(`{3,}|~{3,})/);
-  if (!opening) return null;
-
-  const marker = opening[1][0];
-  const markerLength = opening[1].length;
-  let cursor = lineEnd === -1 ? text.length : lineEnd + 1;
-  const closing = new RegExp(`^ {0,3}${marker}{${markerLength},}\\s*$`);
-
-  while (cursor < text.length) {
-    const nextLineEnd = text.indexOf("\n", cursor);
-    const nextLine = text.slice(cursor, nextLineEnd === -1 ? text.length : nextLineEnd);
-    const comparableLine = nextLine.startsWith(prefix) ? nextLine.slice(prefix.length) : nextLine;
-    if (closing.test(comparableLine)) {
-      return nextLineEnd === -1 ? text.length : nextLineEnd + 1;
-    }
-    cursor = nextLineEnd === -1 ? text.length : nextLineEnd + 1;
-  }
-
-  return text.length;
-}
-
-function skipIndentedCode(text: string, index: number): number | null {
-  if (index > 0 && text[index - 1] !== "\n") return null;
-  const lineEnd = text.indexOf("\n", index);
-  const line = text.slice(index, lineEnd === -1 ? text.length : lineEnd);
-  if (!/^(?: {4}|\t)/.test(line)) return null;
-
-  let cursor = lineEnd === -1 ? text.length : lineEnd + 1;
-  while (cursor < text.length) {
-    const nextLineEnd = text.indexOf("\n", cursor);
-    const nextLine = text.slice(cursor, nextLineEnd === -1 ? text.length : nextLineEnd);
-    if (nextLine.trim() && !/^(?: {4}|\t)/.test(nextLine)) break;
-    cursor = nextLineEnd === -1 ? text.length : nextLineEnd + 1;
-  }
-  return cursor;
-}
-
 function skipCodeSpan(text: string, index: number): number {
   let length = 0;
   while (text[index + length] === "`") length++;

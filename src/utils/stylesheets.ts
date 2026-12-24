@@ -4,18 +4,29 @@ import { AppError, ErrorCode } from "./errors.js";
 import { minifyCss } from "./minify.js";
 
 // Layered stylesheet assembly: tokens -> base typography -> UI primitives ->
-// site chrome & content blocks -> comments -> feature pages.
-export const SITE_STYLESHEETS = [
+// site chrome & content blocks. Comments and feature-page styles are emitted
+// separately so pages only download what they use.
+export const BASE_STYLESHEETS = [
   "css/tokens.css",
   "css/tufte.css",
   "css/primitives.css",
   "css/site.css",
-  "css/comments.css",
-  "css/pages.css",
 ] as const;
 
-export async function loadSiteCss(publicDir = config.dirs.public): Promise<string> {
-  const paths = SITE_STYLESHEETS.map(file => join(publicDir, file));
+export const COMMENTS_STYLESHEETS = ["css/comments.css"] as const;
+export const PAGES_STYLESHEETS = ["css/pages.css"] as const;
+
+export const SITE_STYLESHEETS = [
+  ...BASE_STYLESHEETS,
+  ...COMMENTS_STYLESHEETS,
+  ...PAGES_STYLESHEETS,
+] as const;
+
+export async function loadSiteCss(
+  files: readonly string[] = SITE_STYLESHEETS,
+  publicDir = config.dirs.public
+): Promise<string> {
+  const paths = files.map(file => join(publicDir, file));
   try {
     const sources = await Promise.all(paths.map(path => Bun.file(path).text()));
     return sources.join("\n");
@@ -27,6 +38,10 @@ export async function loadSiteCss(publicDir = config.dirs.public): Promise<strin
   }
 }
 
-export async function getMinifiedCss(publicDir = config.dirs.public): Promise<string> {
-  return minifyCss(await loadSiteCss(publicDir), "site.css");
+export async function getMinifiedCss(
+  files: readonly string[] = SITE_STYLESHEETS,
+  filename = "site.css",
+  publicDir = config.dirs.public
+): Promise<string> {
+  return minifyCss(await loadSiteCss(files, publicDir), filename);
 }

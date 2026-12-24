@@ -109,9 +109,41 @@ import { requestJson } from "../../ui/request.js";
     };
   }
 
+  const TEMPLATE = `
+    <div class="ui-editorial-main">
+      <div data-smokeping-content></div>
+      <p class="smokeping-message" data-smokeping-message role="status" aria-live="polite">Loading…</p>
+      <div class="smokeping-charts" data-smokeping-charts></div>
+      <p class="smokeping-updated" data-smokeping-updated hidden></p>
+      <button class="ui-link-btn smokeping-retry" data-smokeping-retry type="button" hidden>Retry</button>
+    </div>
+    <aside class="ui-editorial-aside ui-editorial-aside--sticky smokeping-sidebar" aria-label="SmokePing overview">
+      <div class="smokeping-stats" data-smokeping-stats hidden>
+        <h2 class="smokeping-aside-heading">Overview</h2>
+        <dl>
+          <div><dt>Probes</dt><dd data-smokeping-probes-count></dd></div>
+          <div><dt>Targets</dt><dd data-smokeping-targets-count></dd></div>
+          <div><dt>Lossless</dt><dd data-smokeping-lossless></dd></div>
+          <div><dt>Cadence</dt><dd data-smokeping-cadence></dd></div>
+        </dl>
+      </div>
+      <div class="smokeping-probes" data-smokeping-probes hidden>
+        <h2 class="smokeping-aside-heading">Probes</h2>
+        <ul class="smokeping-probe-list" data-smokeping-probe-list></ul>
+      </div>
+    </aside>`;
+
   class SmokepingPage extends HTMLElement {
     connectedCallback() {
       if (this.controller) return;
+      if (!this.built) {
+        this.built = true;
+        const authored = document.createDocumentFragment();
+        while (this.firstChild) authored.append(this.firstChild);
+        this.classList.add("ui-editorial");
+        this.innerHTML = TEMPLATE;
+        this.querySelector("[data-smokeping-content]")?.append(authored);
+      }
       this.message = this.querySelector("[data-smokeping-message]");
       this.chartsHost = this.querySelector("[data-smokeping-charts]");
       this.updated = this.querySelector("[data-smokeping-updated]");

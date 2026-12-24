@@ -8,7 +8,8 @@ const REMOVED_ELEMENTS = new Set([
   "script",
   "select",
   "style",
-  "template",
+  // <template> content is inert until cloned, and HTMLRewriter still visits and
+  // sanitizes its children, so allowlist it for declarative tabbed views.
   "textarea",
   "animate",
   "animatemotion",

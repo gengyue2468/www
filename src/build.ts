@@ -17,7 +17,13 @@ import { auditDist, type HtmlAuditIssueKind } from "./utils/html-audit.js";
 import { HASH_LENGTH, contentHash, emitHashedTextAsset } from "./utils/assets.js";
 import { loadClientScriptSource } from "./utils/client-scripts.js";
 import { prepareMermaidRuntime } from "./utils/mermaid-assets.js";
-import { getMinifiedCss, SITE_STYLESHEETS } from "./utils/stylesheets.js";
+import {
+  BASE_STYLESHEETS,
+  COMMENTS_STYLESHEETS,
+  PAGES_STYLESHEETS,
+  SITE_STYLESHEETS,
+  getMinifiedCss,
+} from "./utils/stylesheets.js";
 import { disposeMinifyPool, minifyCss, minifyHtmlFiles, minifySvgFiles } from "./utils/minify.js";
 import { mapLimit } from "./utils/parallel.js";
 import type { AssetManifest, CollectionOutput } from "./types.js";
@@ -369,8 +375,17 @@ async function prepareBuildAssets(): Promise<AssetManifest> {
   const mermaidAssetsDir = join(assetsDir, "mermaid");
   resetResponsiveImageCache();
 
-  const [stylesheetFileName, fontStylesheetHref, katexStylesheetHref, mermaidRuntimeHref] = await waitForAll([
-    (async () => emitHashedTextAsset(cssAssetsDir, "site", ".css", await getMinifiedCss()))(),
+  const [
+    stylesheetFileName,
+    commentsStylesheetFileName,
+    pagesStylesheetFileName,
+    fontStylesheetHref,
+    katexStylesheetHref,
+    mermaidRuntimeHref,
+  ] = await waitForAll([
+    (async () => emitHashedTextAsset(cssAssetsDir, "site", ".css", await getMinifiedCss(BASE_STYLESHEETS, "site.css")))(),
+    (async () => emitHashedTextAsset(cssAssetsDir, "comments", ".css", await getMinifiedCss(COMMENTS_STYLESHEETS, "comments.css")))(),
+    (async () => emitHashedTextAsset(cssAssetsDir, "pages", ".css", await getMinifiedCss(PAGES_STYLESHEETS, "pages.css")))(),
     prepareFontAssets(config.dirs.dist),
     copyKatexAssets(join(config.dirs.dist, "katex")),
     prepareMermaidRuntime(mermaidAssetsDir, MERMAID_CACHE_DIR, "/assets/mermaid"),
@@ -380,6 +395,8 @@ async function prepareBuildAssets(): Promise<AssetManifest> {
   const scripts: Record<string, string> = { "mermaid-runtime": mermaidRuntimeHref };
   const assetManifest = {
     stylesheetHref: `/assets/css/${stylesheetFileName}`,
+    commentsStylesheetHref: `/assets/css/${commentsStylesheetFileName}`,
+    pagesStylesheetHref: `/assets/css/${pagesStylesheetFileName}`,
     fontStylesheetHref,
     katexStylesheetHref,
     scripts,
@@ -529,6 +546,8 @@ async function buildIntoCurrentDist(options: BuildOptions = {}): Promise<void> {
   }
 }
 
+const VERSIONED_ASSET_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
 function isVersionedAsset(filePath: string): boolean {
   const normalized = filePath.replaceAll("\\", "/");
   const hash = `[a-f0-9]{${HASH_LENGTH}}`;
@@ -618,11 +637,28 @@ async function promoteDist(stagingDist: string, liveDist: string): Promise<void>
 
   const liveFiles = await collectFiles(liveDist);
   // Open pages may still request their old lazy modules and images after a
-  // deployment. Retain content-addressed assets instead of breaking them.
+  // deployment. Retain recent content-addressed assets instead of breaking them,
+  // but drop very old hashes so repeated builds do not grow the live output forever.
   const staleFiles = liveFiles.filter(relativePath =>
     !stagedSet.has(relativePath) && !isVersionedAsset(relativePath) && !isLegacyPageAsset(relativePath)
   );
   await mapLimit(staleFiles, 16, relativePath => rm(join(liveDist, relativePath), { force: true }));
+
+  const assetNow = Date.now();
+  const expiredAssets = (await mapLimit(
+    liveFiles.filter(relativePath => !stagedSet.has(relativePath) && isVersionedAsset(relativePath)),
+    16,
+    async relativePath => {
+      try {
+        const info = await stat(join(liveDist, relativePath));
+        return assetNow - info.mtimeMs > VERSIONED_ASSET_MAX_AGE_MS ? relativePath : null;
+      } catch (err) {
+        if (isENOENT(err)) return null;
+        throw err;
+      }
+    }
+  )).filter((relativePath): relativePath is string => relativePath !== null);
+  await mapLimit(expiredAssets, 16, relativePath => rm(join(liveDist, relativePath), { force: true }));
 
   await pruneEmptyDirectories(liveDist);
 }

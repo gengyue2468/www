@@ -67,6 +67,12 @@ input.margin-toggle {
   border-block: 1px solid var(--border);
   pointer-events: none;
 }
+.ui-banner > :first-child {
+  margin-top: 0;
+}
+.ui-banner > :last-child {
+  margin-bottom: 0;
+}
 
 /* 3. Paper modal dialog (<site-dialog>) */
 site-dialog {
@@ -195,8 +201,7 @@ site-dialog {
 }
 
 /* 4. Buttons & text actions */
-.ui-btn,
-.post-actions-button {
+.ui-btn {
   appearance: none;
   display: inline-block;
   position: relative;
@@ -216,8 +221,7 @@ site-dialog {
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.ui-btn:hover,
-.post-actions-button:hover {
+.ui-btn:hover {
   border-color: var(--border);
   background: var(--surface-hover);
 }

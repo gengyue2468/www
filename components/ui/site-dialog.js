@@ -1,16 +1,40 @@
 // Reusable paper-style modal dialog built on top of native <dialog>.
+// The component owns the modal frame and close button; children remain content.
 (() => {
   const tagName = "site-dialog";
   if (customElements.get(tagName)) return;
+
+  const CLOSE_ICON = '<svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 16 16"><path d="m3 3 10 10M13 3 3 13"></path></svg>';
+
+  function buildDialog(host) {
+    const dialog = document.createElement("dialog");
+    const extraClass = host.getAttribute("dialog-class")?.trim();
+    dialog.className = `ui-dialog${extraClass ? ` ${extraClass}` : ""}`;
+    const label = host.getAttribute("label")?.trim();
+    if (label) dialog.setAttribute("aria-label", label);
+
+    const closeButton = document.createElement("button");
+    closeButton.className = "ui-dialog-close";
+    closeButton.type = "button";
+    closeButton.setAttribute("data-dialog-close", "");
+    closeButton.setAttribute("aria-label", host.getAttribute("close-label")?.trim() || "Close");
+    closeButton.innerHTML = CLOSE_ICON;
+
+    const children = [...host.childNodes];
+    dialog.append(closeButton, ...children);
+    host.append(dialog);
+    return dialog;
+  }
 
   class SiteDialog extends HTMLElement {
     connectedCallback() {
       if (this.controller) return;
       this.dialog = this.querySelector(":scope > dialog");
+      if (!this.dialog) this.dialog = buildDialog(this);
       if (!this.dialog) return;
+
       this.controller = new AbortController();
       const { signal } = this.controller;
-
       for (const closeButton of this.dialog.querySelectorAll("[data-dialog-close]")) {
         closeButton.addEventListener("click", () => this.close(), { signal });
       }

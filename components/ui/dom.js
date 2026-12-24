@@ -11,9 +11,9 @@ export function el(tag, className, text) {
  * Populate a <site-dropdown> menu with mutually-exclusive choice buttons
  * and keep the trigger label and aria-pressed state synchronized.
  */
-export function bindDropdownChoices(root, { menuSelector, labelSelector, choices, value, signal, onChange }) {
-  const menu = root.querySelector(menuSelector);
-  const label = labelSelector ? root.querySelector(labelSelector) : null;
+export function bindDropdownChoices(dropdown, { choices, value, signal, onChange }) {
+  const menu = dropdown?.querySelector(".nav-dropdown-menu");
+  const label = dropdown?.querySelector("[data-dropdown-label]");
   if (!menu) return;
 
   let current = value;

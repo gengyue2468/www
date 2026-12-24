@@ -1,5 +1,6 @@
 import "../../content/image-viewer.js";
 import "../../content/code-block.js";
+import "../../ui/site-dialog.js";
 import { notifyError } from "../../ui/toast.js";
 const MARKDOWN_MODULE_URL = "__MEMOS_MARKDOWN_URL__";
 let markdownModule;
@@ -33,14 +34,53 @@ import {
   if (customElements.get(tagName)) return;
   const REQUEST_TIMEOUT = 12000;
 
+  const TEMPLATE = `
+    <aside class="ui-editorial-aside ui-editorial-aside--sticky memos-calendar" data-memos-calendar aria-label="Calendar" hidden>
+      <div class="memos-calendar-header">
+        <button class="ui-icon-btn memos-calendar-nav" data-calendar-prev type="button" aria-label="Previous month">←</button>
+        <strong class="memos-calendar-month" data-calendar-month></strong>
+        <button class="ui-icon-btn memos-calendar-nav" data-calendar-next type="button" aria-label="Next month">→</button>
+      </div>
+      <div class="memos-calendar-weekdays" data-calendar-weekdays aria-hidden="true"></div>
+      <div class="memos-calendar-grid" data-calendar-grid role="grid" aria-label="View by date"></div>
+      <div class="memos-tag-cloud" data-memos-tags hidden>
+        <h2>Tags</h2>
+        <button class="memos-tag-open" data-memos-tags-open type="button" aria-label="View all tags" hidden><span class="memos-tag-list" data-memos-tags-list></span></button>
+        <p class="memos-tag-message" data-memos-tags-message role="status"></p>
+        <button class="ui-link-btn" data-memos-tags-retry type="button" hidden>Retry</button>
+      </div>
+    </aside>
+    <site-dialog data-memos-tags-dialog label="All memo tags" close-label="Close tags" dialog-class="memos-tag-dialog">
+      <h2>Tags</h2>
+      <div class="memos-tag-list memos-tag-dialog-list" data-memos-tags-all></div>
+    </site-dialog>
+    <div class="ui-editorial-main">
+      <div class="memos-date-filter" data-memos-date-filter hidden>
+        <time data-memos-filter-date></time>
+        <button class="ui-icon-btn memos-filter-clear" data-memos-filter-clear type="button" aria-label="清除筛选">×</button>
+      </div>
+      <div class="memos-list" data-memos-list></div>
+      <p class="memos-status" data-memos-status role="status" aria-live="polite">Loading Memos...</p>
+      <div class="memos-sentinel" data-memos-sentinel aria-hidden="true" hidden></div>
+      <div class="memos-controls">
+        <button class="ui-link-btn" data-memos-retry type="button" hidden>Retry</button>
+      </div>
+    </div>`;
+
   class MemosFeed extends HTMLElement {
     connectedCallback() {
       if (this.controller) return;
+      if (!this.built) {
+        this.built = true;
+        this.classList.add("ui-editorial");
+        this.innerHTML = TEMPLATE;
+        customElements.upgrade?.(this);
+      }
       this.list = this.querySelector("[data-memos-list]");
       this.status = this.querySelector("[data-memos-status]");
       this.button = this.querySelector("[data-memos-retry]");
       this.sentinel = this.querySelector("[data-memos-sentinel]");
-      const calendarRoot = this.closest?.("section") || this;
+      const calendarRoot = this;
       this.calendar = calendarRoot.querySelector("[data-memos-calendar]");
       this.calendarMonthLabel = calendarRoot.querySelector("[data-calendar-month]");
       this.calendarPrevious = calendarRoot.querySelector("[data-calendar-prev]");

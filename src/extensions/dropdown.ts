@@ -7,10 +7,18 @@ export function renderDropdownGroup(subtitle: string, content: string): string {
   return `<div class="nav-dropdown-group" role="group" aria-label="${escapeHtmlAttr(subtitle)}"><div class="nav-dropdown-subtitle" aria-hidden="true">${escapeHtmlText(subtitle)}</div>${content}</div>`;
 }
 
-/** The caller provides rendered menu HTML; the trigger is always plain text. */
-export function renderDropdown(label: string, content: string, options: { triggerClass?: string; active?: boolean } = {}): string {
-  const classes = `nav-menu-label${options.triggerClass ? ` ${options.triggerClass}` : ""}${options.active ? " active" : ""}`;
-  return `<site-dropdown><details class="nav-dropdown"><summary class="${escapeHtmlAttr(classes)}">${escapeHtmlText(label)}</summary><div class="nav-dropdown-menu">${content}</div></details></site-dropdown>`;
+/** The caller provides rendered menu HTML; the trigger label is always plain text. */
+export function renderDropdown(
+  label: string,
+  content: string,
+  options: { triggerClass?: string; active?: boolean; chevron?: boolean; listIcon?: boolean } = {}
+): string {
+  const attributes = [`label="${escapeHtmlAttr(label)}"`];
+  if (options.triggerClass) attributes.push(`trigger-class="${escapeHtmlAttr(options.triggerClass)}"`);
+  if (options.active) attributes.push("active");
+  if (options.chevron) attributes.push("chevron");
+  if (options.listIcon) attributes.push("list-icon");
+  return `<site-dropdown ${attributes.join(" ")}>${content}</site-dropdown>`;
 }
 
 export const dropdownPlugin: Plugin = {

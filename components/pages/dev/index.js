@@ -39,9 +39,30 @@ import { requestJson } from "../../ui/request.js";
     return groups;
   }
 
+  const TEMPLATE = `
+    <div class="ui-editorial-main">
+      <p class="dev-message" data-dev-message role="status" aria-live="polite">Loading…</p>
+      <div class="dev-groups" data-dev-groups></div>
+      <button class="ui-link-btn dev-retry" data-dev-retry type="button" hidden>Retry</button>
+    </div>
+    <aside class="ui-editorial-aside ui-editorial-aside--sticky dev-sidebar" aria-label="Dev overview">
+      <div class="dev-stats" data-dev-stats hidden>
+        <h2 class="dev-aside-heading">Overview</h2>
+        <dl>
+          <div><dt>Categories</dt><dd data-dev-categories-count></dd></div>
+          <div><dt>Projects</dt><dd data-dev-projects-count></dd></div>
+        </dl>
+      </div>
+    </aside>`;
+
   class DevPage extends HTMLElement {
     connectedCallback() {
       if (this.controller) return;
+      if (!this.built) {
+        this.built = true;
+        this.classList.add("ui-editorial");
+        this.innerHTML = TEMPLATE;
+      }
       this.message = this.querySelector("[data-dev-message]");
       this.groupsHost = this.querySelector("[data-dev-groups]");
       this.retry = this.querySelector("[data-dev-retry]");
