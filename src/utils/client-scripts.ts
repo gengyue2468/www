@@ -2,8 +2,11 @@ import { join } from "path";
 import type { ClientScriptDefinition } from "../extensions/plugin.js";
 import type { AssetManifest } from "../types.js";
 import { readFileContent } from "./fs.js";
+import { bundleClientScript } from "./bundle-client.js";
 import { minifyHtmlTemplateConstant, minifyJavaScriptAsync } from "./minify.js";
 import { AppError, ErrorCode } from "./errors.js";
+
+const RELATIVE_MODULE_IMPORT = /(?:from\s*|import\s*\(?\s*)["']\.\.?\/[^"']+["']/;
 
 // Only owned implementation details. Never include lifecycle hooks, DOM or
 // dataset keys, server response fields, or interfaces used by vendor scripts.
@@ -54,6 +57,9 @@ export async function loadClientScriptSource(
       source = await minifyHtmlTemplateConstant(source, name);
     }
     source = definition.transform ? await definition.transform(source, assets) : source;
+    if (definition.sourcePath && RELATIVE_MODULE_IMPORT.test(source)) {
+      source = await bundleClientScript(source, definition.sourcePath, componentsDir);
+    }
     if (!minify) return source;
     return await minifyJavaScriptAsync(source, { internalProperties: INTERNAL_PROPERTIES });
   } catch (err) {

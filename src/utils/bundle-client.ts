@@ -10,12 +10,28 @@ export async function bundleClientScript(source: string, sourcePath: string, com
     target: "browser",
     format: "esm",
     minify: { whitespace: false, identifiers: false, syntax: true },
-    plugins: [{ name: "client-source", setup(build) {
-      build.onLoad({ filter: /\.js$/ }, args => {
-        if (resolve(args.path) === entryPath) return { contents: source, loader: "js", resolveDir };
-        return undefined;
-      });
-    } }],
+    plugins: [
+      {
+        name: "external-browser-urls",
+        setup(build) {
+          // Runtime URLs (e.g. the Mermaid ESM entry) are served by the site,
+          // not resolved at build time.
+          build.onResolve({ filter: /^(?:\/|https?:\/\/)/ }, args => ({
+            path: args.path,
+            external: true,
+          }));
+        },
+      },
+      {
+        name: "client-source",
+        setup(build) {
+          build.onLoad({ filter: /\.js$/ }, args => {
+            if (resolve(args.path) === entryPath) return { contents: source, loader: "js", resolveDir };
+            return undefined;
+          });
+        },
+      },
+    ],
   });
   if (!result.success) throw new AggregateError(result.logs, `Could not bundle ${sourcePath}`);
   return result.outputs[0].text();

@@ -296,7 +296,7 @@ async function buildPostPages(
     const postTagsHtml = coll.tags ? generatePostTagsHTML(post.tags, urlPrefix) : "";
     const dateClass = formattedDate ? "" : " hidden";
     const plainText = html.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
-    const wordCount = `${plainText.length} ?`;
+    const wordCount = `${plainText.length} 字`;
     const commentsEnabled = config.isso.enabled && frontmatter.comment === true;
     const sourceMdLink = config.llms?.enabled
       ? generatePostActionsHTML(
