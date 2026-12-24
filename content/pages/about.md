@@ -1,6 +1,6 @@
 ---
 title: About
-description: 关于 gengyue
+description: 关于 gengyue，以及本站的构建与出版信息
 ---
 
 我目前就读于 [华中科技大学](https://hust.edu.cn) [计算机科学与技术专业](https://cs.hust.edu.cn/)，是**大二**的小东西。[冰岩作坊](https://www.bingyan.net/) 前端组成员

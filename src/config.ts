@@ -24,7 +24,7 @@ const config: Config = {
   site: {
     title: "gengyue's webpage",
     author: "gengyue",
-    description: "gengyue's webpage",
+    description: "gengyue 的个人站点：博客、日志、近况、网络状态与留言簿。",
     url: "https://www.gengyue.dev",
     ogImage: "/static/og/og-image.webp",
     ogImageWidth: 1200,
@@ -153,7 +153,7 @@ const config: Config = {
 
   llms: {
     enabled: true,
-    summary: "gengyue's webpage summary",
+    summary: "gengyue 的个人站点，包含博客、日志，以及 Now（碎碎念、Dev、Track）、自托管服务状态和留言簿。",
   },
 
   nav: [

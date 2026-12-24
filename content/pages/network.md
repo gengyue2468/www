@@ -1,6 +1,6 @@
 ---
 title: Network
-description: 服务状态、服务器和网络探针
+description: 自托管服务状态、VPS 列表与网络探针
 ---
 
 <tabbed-view></tabbed-view>
