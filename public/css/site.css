@@ -377,7 +377,7 @@ tabbed-view .tabs-container {
 
 tabbed-view .tabs-container > .post-actions {
   position: absolute;
-  top: 0.25rem;
+  top: 0;
   right: calc(100% - var(--width-content));
   z-index: 30;
   float: none;
@@ -630,7 +630,7 @@ site-dropdown:not([data-enhanced]) a[aria-current="page"] {
   z-index: 20;
   float: right;
   width: auto;
-  margin: 0 calc(100% - var(--width-content)) 0.8rem 1rem;
+  margin: 0 calc(100% - var(--width-content)) 0 1rem;
   color: var(--ink);
   font-size: var(--font-size-nav);
   font-style: normal;
@@ -1705,7 +1705,6 @@ label.margin-toggle:has(+ input.margin-toggle:focus-visible) {
   }
 
   tabbed-view .tabs-container > .post-actions {
-    top: 0.2rem;
     right: 0;
   }
 
