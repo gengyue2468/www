@@ -10,7 +10,6 @@ import type { AssetManifest, FrontMatter } from "../types.js";
 import { buildMetaDescription, escapeHtmlText, generateKeywords } from "../utils/seo.js";
 import config from "../config.js";
 import { generateIssoCommentsHTML } from "../extensions/comments.js";
-import { applyPageFontSubset } from "../utils/fonts.js";
 
 function buildPageOutput(
   baseLayout: string,
@@ -135,7 +134,6 @@ export async function buildPage(
 
   output = await applyAfterHooks(hooks, "page", route, output);
   output = injectWebComponentScripts(output, assets);
-  output = await applyPageFontSubset(output);
 
   let outputPath: string;
   if (route === "/") {

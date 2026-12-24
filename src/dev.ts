@@ -61,7 +61,7 @@ let watchers: Array<ReturnType<typeof watch>> = [];
 function computeRebuildFiles(targetConfig: Config): Set<string> {
   return new Set([
     ...SITE_STYLESHEETS.map(file => resolve(join(targetConfig.dirs.public, file))),
-    resolve(join(rootDir, "src", "assets", "source-han-serif-master.woff2")),
+    resolve(join(targetConfig.dirs.public, "fonts", "source-han-serif-cn-vf", "result.css")),
   ]);
 }
 

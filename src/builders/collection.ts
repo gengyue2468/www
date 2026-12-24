@@ -19,7 +19,6 @@ import { AppError, ErrorCode, isENOENT, errorReporter } from "../utils/errors.js
 import config from "../config.js";
 import type { AssetManifest, CollectionConfig, CollectionOutput, Post } from "../types.js";
 import { generateTableOfContents } from "../utils/markdown.js";
-import { applyPageFontSubset } from "../utils/fonts.js";
 
 interface PostWithContent extends Post {
   html: string;
@@ -247,7 +246,7 @@ async function buildCollectionIndex(
     year,
   });
   output = injectWebComponentScripts(output, assets);
-  return applyPageFontSubset(output);
+  return output;
 }
 
 async function buildPostPages(
@@ -378,7 +377,6 @@ async function buildPostPages(
 
     output = await applyAfterHooks(hooks, "post", post.slug, output);
     output = injectWebComponentScripts(output, assets);
-    output = await applyPageFontSubset(output);
 
     const outputPath = join(config.dirs.dist, urlPrefix, post.slug, "index.html");
     await ensureDir(dirname(outputPath));
@@ -463,7 +461,6 @@ async function buildTagPages(
         ],
         year,
       }), assets);
-      output = await applyPageFontSubset(output);
 
       const outputPath = join(config.dirs.dist, urlPrefix, "tag", slug, "index.html");
       await ensureDir(dirname(outputPath));
@@ -520,7 +517,6 @@ async function buildTagPages(
     ],
     year,
   }), assets);
-  output = await applyPageFontSubset(output);
 
   const outputPath = join(config.dirs.dist, urlPrefix, "tag", "index.html");
   await ensureDir(dirname(outputPath));

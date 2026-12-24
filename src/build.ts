@@ -345,6 +345,7 @@ export function getUnversionedPageAssetPaths(): string[] {
   return [
     ...SITE_STYLESHEETS,
     "css/vps-fonts.css",
+    "fonts/source-han-serif-cn-vf/result.css",
   ];
 }
 
@@ -353,8 +354,6 @@ const generatedPublicPaths = new Set(getUnversionedPageAssetPaths());
 function shouldExcludePublicFile(relativePath: string): boolean {
   return relativePath === "css"
     || relativePath.startsWith("css/")
-    || relativePath === "fonts/source-han-serif-cn-vf"
-    || relativePath.startsWith("fonts/source-han-serif-cn-vf/")
     || generatedPublicPaths.has(relativePath)
     || relativePath.endsWith(".svg");
 }
@@ -533,7 +532,9 @@ function isVersionedAsset(filePath: string): boolean {
     || new RegExp(`^assets/images/[a-f0-9]{${HASH_LENGTH}}\\.(?:avif|webp)$`).test(normalized)
     || new RegExp(`^assets/data/vps-map\\.${hash}\\.json$`).test(normalized)
     || new RegExp(`^fonts/site/[a-f0-9]{32}\\.woff2$`).test(normalized)
-    || new RegExp(`^fonts/site/font\\.${hash}\\.css$`).test(normalized);
+    || new RegExp(`^fonts/site/font\\.${hash}\\.css$`).test(normalized)
+    || new RegExp(`^fonts/source-han-serif-cn-vf/result\\.${hash}\\.css$`).test(normalized)
+    || /^fonts\/source-han-serif-cn-vf\/[a-f0-9]{32}\.woff2$/.test(normalized);
 }
 
 function isLegacyPageAsset(filePath: string): boolean {
