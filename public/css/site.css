@@ -286,16 +286,28 @@ site-nav[data-enhanced] .site-nav-row a {
 }
 
 .site-nav-overflow > summary {
-  display: flex;
+  appearance: none;
+  display: inline-flex;
   align-items: center;
   gap: 0.3em;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
-  font-size: inherit;
+  font: inherit;
   font-weight: 400;
   line-height: inherit;
   list-style: none;
   white-space: nowrap;
   padding: 0.2rem 0.5rem;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+.site-nav-overflow > summary .ui-hamburger-icon {
+  flex: none;
 }
 
 .site-nav-overflow > summary::before,
@@ -310,6 +322,7 @@ site-nav[data-enhanced] .site-nav-row a {
   outline-offset: 2px;
 }
 
+.site-nav-overflow > summary:hover,
 .site-nav-overflow[open] > summary {
   background: var(--surface-hover);
 }
@@ -685,12 +698,6 @@ site-dropdown:not([data-enhanced]) a[aria-current="page"] {
 .post-actions + tabbed-view,
 .post-actions + .ui-editorial {
   clear: both;
-}
-
-.post-actions .nav-dropdown-menu,
-.post-actions .nav-dropdown-menu a,
-.post-actions .nav-dropdown-menu button {
-  line-height: normal;
 }
 
 .table-of-contents {

@@ -31,7 +31,6 @@ export function renderPageActions({ pagePath, markdownPath, commentHref }: PageA
       link("Copy URL", pageUrl, ' data-copy-url data-dropdown-keep-open rel="nofollow"'),
       link("Ask ChatGPT", `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`, external),
       link("Ask Claude", `https://claude.ai/new?q=${encodeURIComponent(prompt)}`, external),
-      link("Ask Gemini", `https://gemini.google.com/app?prompt=${encodeURIComponent(prompt)}`, external),
       link("Ask Grok", `https://grok.com/?q=${encodeURIComponent(prompt)}`, external),
       link("Ask DeepSeek", `https://chat.deepseek.com/?q=${encodeURIComponent(prompt)}`, external),
     );

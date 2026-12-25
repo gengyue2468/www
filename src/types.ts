@@ -141,12 +141,18 @@ export interface CollectionConfig {
   }>;
 }
 
+export interface CollectionMarkdownPage {
+  path: string;
+  content: string;
+}
+
 export interface CollectionOutput {
   name: string;
   urlPrefix: string;
   srcDir: string;
   items: Post[];
   renderedItems: { slug: string; html: string }[];
+  markdownPages?: CollectionMarkdownPage[];
 }
 
 export interface FrontMatter {

@@ -1,4 +1,4 @@
-import { join } from "path";
+import { dirname, join } from "path";
 import { ensureDir, readFileContent, writeFileContent } from "../utils/fs.js";
 import { cleanBaseUrl, joinUrlPath } from "../utils/url.js";
 import config from "../config.js";
@@ -81,8 +81,15 @@ export async function emitMarkdownFiles(
   );
 
   await Promise.all(collPromises);
+  const generatedPages = collections.flatMap(collection => collection.markdownPages ?? []);
+  await Promise.all(generatedPages.map(async page => {
+    const outPath = join(dist, page.path.replace(/^\//, ""));
+    await ensureDir(dirname(outPath));
+    await writeFileContent(outPath, page.content);
+  }));
   const total = collections.reduce((sum, collection) => sum + collection.items.length, 0)
-    + Object.keys(config.routes).length;
+    + Object.keys(config.routes).length
+    + generatedPages.length;
   console.log(`✓ Emitted ${total} markdown file(s) for LLMs`);
 }
 
@@ -96,7 +103,7 @@ export async function buildLlmsTxt(collections: readonly CollectionOutput[]): Pr
     "",
     `> ${shortDescription(config.llms.summary ?? config.site.description, 300)}`,
     "",
-    "文章和静态页面优先链接 Markdown 原文；栏目与标签链接指向 HTML 归档。",
+    "文章、静态页面、栏目与标签页优先链接 Markdown 原文。",
     "标签第一项为主分类，第二项为可选交叉主题；标签归档计数包含交叉标签。日期和记录反映写作时的情况，不保证配置、价格或服务状态仍然有效。",
     "",
     "## 页面",
@@ -117,9 +124,9 @@ export async function buildLlmsTxt(collections: readonly CollectionOutput[]): Pr
   const taggedCollections = orderedCollections.map(collection => ({ collection, tags: collectionTagIndex(collection) }));
   for (const { collection, tags } of taggedCollections) {
     const label = collectionLabel(collection);
-    parts.push(link(label, `${base}${joinUrlPath(collection.urlPrefix)}`, `${collection.items.length} 篇文章，按日期归档。`));
+    parts.push(link(label, `${base}${joinUrlPath(`${collection.urlPrefix}.md`)}`, `${collection.items.length} 篇文章，按日期归档。`));
     if (tags.length) {
-      parts.push(link(`${label} Tags`, `${base}${joinUrlPath(collection.urlPrefix, "tag")}`, `${tags.length} 个主题标签，${collection.items.length} 篇文章。`));
+      parts.push(link(`${label} Tags`, `${base}${joinUrlPath(collection.urlPrefix, "tag.md")}`, `${tags.length} 个主题标签，${collection.items.length} 篇文章。`));
     }
   }
 
@@ -127,7 +134,7 @@ export async function buildLlmsTxt(collections: readonly CollectionOutput[]): Pr
     parts.push("", "## 标签", "");
     for (const { collection, tags } of taggedCollections) {
       for (const tag of [...tags].sort((a, b) => a.name.localeCompare(b.name, "en"))) {
-        parts.push(link(`${collectionLabel(collection)} / ${tag.name}`, `${base}${joinUrlPath(collection.urlPrefix, "tag", tag.slug)}`,
+        parts.push(link(`${collectionLabel(collection)} / ${tag.name}`, `${base}${joinUrlPath(collection.urlPrefix, "tag", `${tag.slug}.md`)}`,
           `${tag.count} 篇文章（${tag.primaryCount} 篇以此为主分类）。${shortDescription(tag.description)}`));
       }
     }

@@ -24,7 +24,7 @@ const config: Config = {
   site: {
     title: "gengyue's webpage",
     author: "gengyue",
-    description: "gengyue 的个人站点：博客、日志、近况、网络状态与留言簿。",
+    description: "gengyue 的网页",
     url: "https://www.gengyue.dev",
     ogImage: "/static/og/og-image.webp",
     ogImageWidth: 1200,
@@ -62,7 +62,7 @@ const config: Config = {
   collections: [
     {
       name: "blog",
-      description: "写得稍微长一点的东西。",
+      description: "博客文章",
       srcDir: join(rootDir, "content", "blog"),
       urlPrefix: "blog",
       tags: true,
@@ -74,7 +74,7 @@ const config: Config = {
     },
     {
       name: "logbook",
-      description: "随手记下的折腾过程。",
+      description: "日志文章",
       srcDir: join(rootDir, "content", "logbook"),
       urlPrefix: "logbook",
       tags: true,
@@ -153,7 +153,7 @@ const config: Config = {
 
   llms: {
     enabled: true,
-    summary: "gengyue 的个人站点，包含博客、日志，以及 Now（碎碎念、Dev、Track）、自托管服务状态和留言簿。",
+    summary: "gengyue's webpage",
   },
 
   nav: [
