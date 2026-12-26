@@ -30,7 +30,12 @@ import { requestJson } from "../../ui/request.js";
     const stepText = step % 60 === 0 ? `${step / 60} min` : `${step}s`;
     return `${pings} pings / ${stepText}`;
   };
-  const targetUrl = id => `${SMOKEPING_URL}/?target=${encodeURIComponent(id)}`;
+  const targetUrl = (id, source) => {
+    const path = id.split(".").filter(Boolean).map(segment => encodeURIComponent(segment)).join("/");
+    const params = new URLSearchParams({ source, range: RANGE });
+    return `${SMOKEPING_URL}/targets/${path}?${params}`;
+  };
+  const probeUrl = id => `${SMOKEPING_URL}/?source=${encodeURIComponent(id)}`;
   const cleanLabel = value => String(value || "")
     .replace(/^(?:\[[^\]]+\]\s*)+/, "")
     .replace(/^([\u{1F1E6}-\u{1F1FF}]{2}\s*)(?:\[[^\]]+\]\s*)+/u, "$1")
@@ -248,10 +253,15 @@ import { requestJson } from "../../ui/request.js";
             .filter(source => pairCounts.has(source.id))
             .map(source => {
               const li = element("li", "smokeping-probe-item");
-              li.append(
+              const link = element("a", "smokeping-probe-link");
+              link.href = probeUrl(source.id);
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.append(
                 element("span", "smokeping-probe-name", source.name || source.id),
                 element("span", "smokeping-probe-count", String(pairCounts.get(source.id) || 0)),
               );
+              li.append(link);
               return li;
             });
           this.probeList.replaceChildren(...items);
@@ -291,6 +301,7 @@ import { requestJson } from "../../ui/request.js";
           return {
             chartTitle: item.chartTitle,
             targetId: item.targetId,
+            sourceId: item.sourceId,
             targetLabel: cleanLabel(target?.menu || target?.title || item.targetId),
             probeLabel: sourceMap.get(item.sourceId)?.name || item.sourceId,
             series,
@@ -332,16 +343,20 @@ import { requestJson } from "../../ui/request.js";
       const height = chartHeight(width);
 
       for (const entry of entries) {
-        const { chartTitle, targetId, targetLabel, probeLabel, series } = entry;
+        const { chartTitle, targetId, sourceId, targetLabel, probeLabel, series } = entry;
         const section = element("section", "smokeping-section");
 
         const header = element("div", "smokeping-chart-header");
         const heading = element("h2", "smokeping-chart-target");
         const link = element("a", "smokeping-chart-link");
         writeName(link, targetLabel);
-        link.href = targetUrl(targetId);
+        link.href = targetUrl(targetId, sourceId);
         link.target = "_blank";
         link.rel = "noopener noreferrer";
+        section.addEventListener("click", event => {
+          if (event.defaultPrevented || event.target.closest("a, button, input, select, textarea") || window.getSelection()?.toString()) return;
+          link.click();
+        });
         heading.append(link);
         header.append(heading, element("span", "smokeping-chart-meta", `${chartTitle} / ${probeLabel}`));
 

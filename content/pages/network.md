@@ -13,10 +13,6 @@ description: 服务状态、服务器和网络探针
 </vps-page>
 ::::
 :::: tab-item SmokePing {#smokeping external=https://smokeping.uk}
-::: banner smokeping-intro
-推荐移步 [smokeping.uk](https://smokeping.uk) 查看。[SmokePing 是什么？](https://oss.oetiker.ch/smokeping/)
-:::
-
 <smokeping-page>
 
 探针包括并不限于以下 ASN：
