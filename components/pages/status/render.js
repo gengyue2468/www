@@ -42,7 +42,12 @@ export function formatLatency(value) {
 
 export function renderMonitor(monitor, history) {
   const info = stateInfo(monitor?.status);
-  const row = element("article", `status-service is-${info.className}`);
+  const row = element(monitor?.id ? "a" : "article", `status-service is-${info.className}`);
+  if (monitor?.id) {
+    row.href = `https://status.gy.run/endpoints/${encodeURIComponent(monitor.id)}`;
+    row.target = "_blank";
+    row.rel = "noopener noreferrer";
+  }
   const heading = element("div", "status-service-heading");
   heading.append(element("span", "status-service-name", String(monitor?.name || "Unnamed service")));
   heading.append(element("span", "status-service-state", info.label));

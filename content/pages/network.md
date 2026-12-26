@@ -5,18 +5,10 @@ description: 服务状态、服务器和网络探针
 
 ::::: tabs view lazy
 :::: tab-item Status {#status external=https://status.gy.run}
-::: banner status-intro
-推荐移步 [status.gy.run](https://status.gy.run) 以获得更加“现代”的体验。
-:::
-
 <status-page>
 </status-page>
 ::::
 :::: tab-item VPS {#vps external=https://v-ps.net}
-::: banner vps-intro
-推荐移步 [v-ps.net](https://v-ps.net) 以获得更加“现代”的体验。
-:::
-
 <vps-page>
 </vps-page>
 ::::

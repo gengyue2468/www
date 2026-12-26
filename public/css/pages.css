@@ -264,7 +264,10 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .status-notices[hidden],
 .status-updated[hidden],
 .status-message[hidden] { display: none; }
-.status-incident { margin: 1rem 0; padding: 0; }
+.status-incident { margin: 1rem -0.75rem; padding: 0.5rem 0.75rem; }
+.status-incident--linked { cursor: pointer; }
+.status-incident--linked:hover,
+.status-incident--linked:focus-within { background: var(--surface-hover); }
 .status-incident-header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75em; }
 .status-announcement-header { display: flow-root; }
 .status-announcement-header .status-incident-style { float: right; margin-left: 0.75em; }
@@ -319,7 +322,23 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .status-notice-kind { font-style: italic; }
 .status-notice-description { margin: 0.35rem 0 0; }
 .status-group { margin-top: 2.8rem; padding: 0; }
-.status-service { margin-top: 1.8rem; padding: 0; border: 0; }
+.status-service { margin: 1.8rem -0.75rem 0; padding: 0.75rem; border: 0; }
+.status-service:is(a),
+.status-group-title a,
+.status-incident-link,
+.vps-probe-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.status-service:is(a):hover,
+.status-group-title a:hover,
+.vps-probe-link:hover { background: var(--surface-hover); }
+.status-service:is(a):focus-visible,
+.status-group-title a:focus-visible,
+.status-incident-link:focus-visible,
+.vps-node-title-link:focus-visible,
+.vps-probe-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .status-service-name { font-weight: 400; }
 .status-heartbeat {
   display: block;
@@ -430,7 +449,15 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .vps-state,
 .vps-node-updated,
 .vps-updated { font-style: italic; }
-.vps-node { margin: 2.6rem 0 0; padding: 0; overflow-wrap: anywhere; scroll-margin-top: 2rem; }
+.vps-node {
+  margin: 2.6rem -0.75rem 0;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 2rem;
+  cursor: pointer;
+}
+.vps-node:hover,
+.vps-node:focus-within { background: var(--surface-hover); }
 .vps-node:first-child { margin-top: 1.8rem; }
 .vps-node[data-highlighted] .vps-node-heading {
   animation: highlight 3s ease-out;
@@ -443,21 +470,21 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
   color: inherit;
   text-decoration: none;
 }
-.vps-node-title-link::before {
-  content: "#";
+.vps-node-permalink {
   position: absolute;
   left: -1.1em;
   top: 50%;
   line-height: 1;
   transform: translateY(-50%);
   color: var(--ink-muted);
+  text-decoration: none;
   font-size: 0.75em;
   font-weight: 400;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
-.vps-node-heading h2:hover .vps-node-title-link::before,
-.vps-node-title-link:focus-visible::before {
+.vps-node-heading h2:hover .vps-node-permalink,
+.vps-node-permalink:focus-visible {
   opacity: 1;
 }
 .vps-flag {
@@ -846,9 +873,7 @@ track-page {
 smokeping-page {
   overflow-wrap: anywhere;
 }
-.status-intro,
 .smokeping-intro,
-.vps-intro,
 .dev-intro {
   margin: 0 0 1.4rem;
 }

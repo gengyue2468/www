@@ -124,10 +124,17 @@ export function createNode() {
   const header = element("header", "vps-node-header");
   const heading = element("div", "vps-node-heading");
   const name = element("h2");
+  const permalink = element("a", "vps-node-permalink", "#");
   const anchor = element("a", "vps-node-title-link");
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  root.addEventListener("click", event => {
+    if (event.defaultPrevented || event.target.closest("a, button, input, select, textarea, [role='tab'], [role='region']") || window.getSelection()?.toString()) return;
+    anchor.click();
+  });
   const nameText = createMarquee();
   anchor.append(nameText.root);
-  name.append(anchor);
+  name.append(permalink, anchor);
   const state = element("span", "vps-state");
   heading.append(name, state);
   const sub = element("div", "vps-node-sub");
@@ -254,7 +261,7 @@ export function createNode() {
   probes.append(emptyProbes);
 
   return {
-    root, heading: name, anchor, anchorId: "", name: nameText.source, state, hardware: hardwareText.source, values, meters, rx, tx,
+    root, heading: name, anchor, permalink, anchorId: "", name: nameText.source, state, hardware: hardwareText.source, values, meters, rx, tx,
     uptimeValue: uptimeText.source, updated: updatedText.source, updatedContainer, fields,
     swap, thermal, temperatures, temperatureViews: new Map(), systemSection, processorSection, breakdown, breakdownViews,
     perCpu, coreList, coreViews: new Map(), storageSection, filesystemGroup, filesystemRows, filesystemViews: new Map(), ioGroup, ioViews,
@@ -270,9 +277,10 @@ export function updateNode(view, node, anchorId = "") {
   if (anchorId && view.anchorId !== anchorId) {
     view.anchorId = anchorId;
     view.heading.id = anchorId;
-    view.anchor.href = `#${encodeURIComponent(anchorId)}`;
-    view.anchor.setAttribute("aria-label", `链接到 ${text(node.name)}`);
+    view.permalink.href = `#${encodeURIComponent(anchorId)}`;
+    view.permalink.setAttribute("aria-label", `链接到 ${text(node.name)}`);
   }
+  view.anchor.href = `https://v-ps.net/systems/${encodeURIComponent(node.id)}`;
   writeName(view.name, text(node.name));
   write(view.state, status[0].toUpperCase() + status.slice(1));
   write(view.hardware, text(node.cpuModel));
@@ -367,16 +375,22 @@ export function updateNode(view, node, anchorId = "") {
   syncItems(view.monitorRows, view.monitorViews, monitors, item => item.id, () => {
     const row = tableRow(5);
     const target = createMarquee();
+    const link = element("a", "vps-probe-link");
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.append(target.root);
     const info = createMarquee();
     info.root.classList.add("vps-probe-info");
     row.target = target.source;
+    row.link = link;
     row.info = element("span");
     row.sample = element("time");
     info.source.append(row.info, document.createTextNode(" / "), row.sample);
-    row.cells[0].append(target.root, info.root);
+    row.cells[0].append(link, info.root);
     return row;
   }, (row, monitor) => {
     write(row.target, text(monitor.target));
+    row.link.href = `https://v-ps.net/monitors/${encodeURIComponent(monitor.target || monitor.id)}`;
     const protocol = text(monitor.protocol).toUpperCase();
     const endpoint = `${protocol}${finite(monitor.port) ? ` :${monitor.port}` : ""}`;
     write(row.info, `${endpoint}${finite(monitor.intervalSeconds) ? ` / ${monitor.intervalSeconds}s` : ""}${monitor.enabled === false ? " / Disabled" : ""}`);

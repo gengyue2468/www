@@ -240,7 +240,17 @@ const loadIncidentRenderer = () => {
           return (this.sortKey === "uptime" ? right - left : left - right) || byName;
         });
         const group = element("section", "status-group");
-        group.append(element("h2", "ui-rule-heading status-group-title", typeof groupData?.name === "string" ? groupData.name : "Services"));
+        const groupHeading = element("h2", "ui-rule-heading status-group-title");
+        if (typeof groupData?.name === "string" && groupData.name) {
+          const link = element("a", "", groupData.name);
+          link.href = `https://status.gy.run/endpoints#endpoint-group-${encodeURIComponent(groupData.name)}`;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          groupHeading.append(link);
+        } else {
+          groupHeading.textContent = "Services";
+        }
+        group.append(groupHeading);
         const list = element("div", "status-service-list");
         for (const monitor of monitors) list.append(renderMonitor(monitor, heartbeatList[String(monitor?.id)]));
         visible += monitors.length;

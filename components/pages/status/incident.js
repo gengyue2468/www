@@ -31,7 +31,24 @@ export function renderIncident(item) {
     const timeMarquee = createMarquee({ className: "status-incident-meta-time" });
     const time = element("time", "", Number.isFinite(date.getTime()) ? formatDateTimeSeconds(date) : value);
     if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();
-    timeMarquee.source.append(time);
+    const routeDate = new Date(value);
+    if (Number.isFinite(routeDate.getTime())) {
+      const iso = routeDate.toISOString();
+      const slug = `${iso.slice(0, 10)}-${iso.slice(11, 19).replace(/:/g, "")}`;
+      const link = element("a", "status-incident-link");
+      link.href = `https://status.gy.run/incidents/${slug}`;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.append(time);
+      timeMarquee.source.append(link);
+      article.classList.add("status-incident--linked");
+      article.addEventListener("click", event => {
+        if (event.defaultPrevented || event.target.closest("a, button, input, select, textarea") || window.getSelection()?.toString()) return;
+        link.click();
+      });
+    } else {
+      timeMarquee.source.append(time);
+    }
     row.append(timeMarquee.root);
     meta.append(row);
   }
