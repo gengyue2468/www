@@ -12,10 +12,6 @@ description: 最近的碎碎念、折腾和听歌
 </memos-feed>
 ::::
 :::: tab-item Dev {#dev external=https://dev.gy.run}
-::: banner dev-intro
-推荐移步 [dev.gy.run](https://dev.gy.run)，也可参阅[我的 GitHub](https://github.com/gengyue2468)。
-:::
-
 <dev-page>
 </dev-page>
 ::::

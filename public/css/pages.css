@@ -873,9 +873,6 @@ track-page {
 smokeping-page {
   overflow-wrap: anywhere;
 }
-.dev-intro {
-  margin: 0 0 1.4rem;
-}
 .smokeping-message,
 .dev-message {
   margin: 1.4rem 0;
