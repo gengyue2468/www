@@ -69,33 +69,41 @@ import { fnv1a } from "../ui/hash.js";
     return document.createElementNS(SVG_NAMESPACE, tag);
   }
 
-  function renderConnectors(section, svg) {
+  function renderConnectors(section, svg, pairs) {
     const rootRect = section.getBoundingClientRect();
-    const paths = [];
-
-    for (const source of section.querySelectorAll(sourceSelector)) {
-      const targetId = source.dataset.noteTarget;
-      const target = targetId ? section.querySelector(`#${CSS.escape(targetId)}`) : null;
-      const targetAnchor = target?.querySelector(".note-connector-target");
-      if (!targetAnchor) continue;
-
+    // Read every endpoint before writing SVG attributes. The target anchor marks
+    // the beginning of the note, not the centre of a potentially tall note.
+    const measurements = pairs.map(({ source, target, targetAnchor, seed }) => {
       const sourceRect = source.getBoundingClientRect();
       const targetRect = target.getBoundingClientRect();
-      if ((!sourceRect.width && !sourceRect.height) || (!targetRect.width && !targetRect.height)) continue;
-
-      const path = svgElement("path");
-      path.setAttribute("d", createPath(
+      if ((!sourceRect.width && !sourceRect.height) || (!targetRect.width && !targetRect.height)) return "";
+      return createPath(
         pointFromRect(sourceRect, rootRect, "right"),
-        pointFromRect(targetRect, rootRect, "left"),
-        fnv1a(targetId),
-      ));
-      path.setAttribute("marker-end", "url(#sidenote-arrowhead)");
-      paths.push(path);
+        pointFromRect(targetAnchor.getBoundingClientRect(), rootRect, "left"),
+        seed,
+      );
+    });
+    let visible = false;
+    for (let i = 0; i < pairs.length; i++) {
+      const pair = pairs[i];
+      const d = measurements[i];
+      if (d) visible = true;
+      if (pair.d === d) continue;
+      pair.path.style.display = d ? "" : "none";
+      if (d) pair.path.setAttribute("d", d);
+      pair.d = d;
     }
+    const viewBox = `0 0 ${Math.max(rootRect.width, 1)} ${Math.max(rootRect.height, 1)}`;
+    if (svg.getAttribute("viewBox") !== viewBox) svg.setAttribute("viewBox", viewBox);
+    section.classList.toggle("sidenote-connectors-ready", visible);
+  }
 
+  let sequence = 0;
+  function createMarker(svg) {
+    const id = `sidenote-arrowhead-${++sequence}`;
     const defs = svgElement("defs");
     const marker = svgElement("marker");
-    marker.setAttribute("id", "sidenote-arrowhead");
+    marker.setAttribute("id", id);
     marker.setAttribute("viewBox", "0 0 10 10");
     marker.setAttribute("refX", "9");
     marker.setAttribute("refY", "5");
@@ -109,9 +117,8 @@ import { fnv1a } from "../ui/hash.js";
     marker.append(head);
     defs.append(marker);
 
-    svg.replaceChildren(defs, ...paths);
-    svg.setAttribute("viewBox", `0 0 ${Math.max(rootRect.width, 1)} ${Math.max(rootRect.height, 1)}`);
-    section.classList.toggle("sidenote-connectors-ready", paths.length > 0);
+    svg.append(defs);
+    return id;
   }
 
   class SidenoteConnectors extends HTMLElement {
@@ -126,27 +133,80 @@ import { fnv1a } from "../ui/hash.js";
       this.svg.classList.add("sidenote-connectors");
       this.svg.setAttribute("aria-hidden", "true");
       this.svg.setAttribute("focusable", "false");
+      const markerId = createMarker(this.svg);
       section.append(this.svg);
+      this.pairs = [];
+      this.dirty = true;
+      this.controller = new AbortController();
+      const { signal } = this.controller;
+
+      this.collect = () => {
+        const previous = new Map(this.pairs.map(pair => [pair.source, pair]));
+        const pairs = [];
+        for (const source of section.querySelectorAll(sourceSelector)) {
+          const targetId = source.dataset.noteTarget;
+          const target = targetId ? section.querySelector(`#${CSS.escape(targetId)}`) : null;
+          const targetAnchor = target?.querySelector(".note-connector-target");
+          if (!targetAnchor) continue;
+          let pair = previous.get(source);
+          if (!pair || pair.target !== target || pair.targetAnchor !== targetAnchor) {
+            pair = { source, target, targetAnchor, seed: fnv1a(targetId), path: svgElement("path"), d: null };
+            pair.path.setAttribute("marker-end", `url(#${markerId})`);
+          }
+          pairs.push(pair);
+        }
+        const retained = new Set(pairs);
+        for (const pair of this.pairs) if (!retained.has(pair)) pair.path.remove();
+        for (const pair of pairs) if (!pair.path.isConnected) this.svg.append(pair.path);
+        this.pairs = pairs;
+        this.resizeObserver?.disconnect();
+        this.resizeObserver?.observe(section);
+        for (const child of section.children) {
+          if (child !== this.svg && child !== this) this.resizeObserver?.observe(child);
+        }
+        for (const pair of pairs) this.resizeObserver?.observe(pair.target);
+        this.dirty = false;
+      };
 
       this.schedule = () => {
-        if (this.frame) return;
+        if (signal.aborted || this.frame) return;
         this.frame = requestAnimationFrame(() => {
           this.frame = 0;
-          if (this.media.matches) renderConnectors(section, this.svg);
-          else {
-            this.svg.replaceChildren();
+          this.svg.style.display = this.media.matches ? "" : "none";
+          if (this.media.matches) {
+            if (this.dirty) this.collect();
+            renderConnectors(section, this.svg, this.pairs);
+          } else {
             section.classList.remove("sidenote-connectors-ready");
           }
         });
       };
 
-      section.addEventListener("content-tabs:change", this.schedule);
+      section.addEventListener("content-tabs:change", this.schedule, { signal });
+      // toggle/load do not bubble. Capture them so position-only changes are
+      // handled even when the overall section dimensions remain unchanged.
+      for (const name of ["toggle", "load", "error", "change", "transitionend", "animationend"]) {
+        section.addEventListener(name, this.schedule, { capture: true, signal });
+      }
+      window.addEventListener("resize", this.schedule, { passive: true, signal });
       this.mediaChange = this.schedule;
       this.media.addEventListener("change", this.mediaChange);
       if (typeof ResizeObserver === "function") {
         this.resizeObserver = new ResizeObserver(this.schedule);
-        this.resizeObserver.observe(section);
       }
+      this.mutationObserver = new MutationObserver(records => {
+        const relevant = records.filter(record => !this.svg.contains(record.target)
+          && !(record.target === section && record.type === "attributes" && record.attributeName === "class"));
+        if (!relevant.length) return;
+        if (relevant.some(record => record.type === "childList"
+          || (record.type === "attributes" && ["id", "data-note-target", "class"].includes(record.attributeName)))) this.dirty = true;
+        this.schedule();
+      });
+      this.mutationObserver.observe(section, {
+        subtree: true, childList: true, characterData: true, attributes: true,
+        attributeFilter: ["open", "hidden", "class", "style", "id", "data-note-target"],
+      });
+      document.fonts?.addEventListener("loadingdone", this.schedule, { signal });
       document.fonts?.ready?.then(this.schedule);
       this.schedule();
     }
@@ -154,12 +214,14 @@ import { fnv1a } from "../ui/hash.js";
     disconnectedCallback() {
       if (!this.section) return;
       this.media.removeEventListener("change", this.mediaChange);
-      this.section.removeEventListener("content-tabs:change", this.schedule);
+      this.controller.abort();
+      this.mutationObserver?.disconnect();
       this.resizeObserver?.disconnect();
       cancelAnimationFrame(this.frame);
       this.svg?.remove();
       this.section.classList.remove("sidenote-connectors-ready");
       this.section = null;
+      this.pairs = [];
     }
   }
 

@@ -891,7 +891,9 @@ smokeping-page {
 }
 .smokeping-section {
   margin: 2.4rem -0.75rem 0;
-  padding: 0.75rem;
+  padding: calc(0.75rem - 1px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 .smokeping-section:hover,

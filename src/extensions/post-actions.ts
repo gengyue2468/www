@@ -43,7 +43,7 @@ export function renderPageActions({ pagePath, markdownPath, commentHref }: PageA
   }
 
   const menu = `\n      ${links.join("\n      ")}`;
-  return `<post-actions class="post-actions">${renderDropdown("Actions", menu, { triggerClass: "post-actions-button", listIcon: true })}</post-actions>`;
+  return `<post-actions class="post-actions">${renderDropdown("Actions", menu, { triggerClass: "post-actions-button", listIcon: true, iconOnly: true })}</post-actions>`;
 }
 
 export const postActionsPlugin: Plugin = {

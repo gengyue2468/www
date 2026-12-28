@@ -59,11 +59,6 @@
         group.className = "site-nav-overflow-group";
         group.setAttribute("role", "group");
         group.setAttribute("aria-label", "More");
-        const label = document.createElement("span");
-        label.className = "site-nav-overflow-label";
-        label.textContent = "More";
-        label.setAttribute("aria-hidden", "true");
-        group.append(label);
         for (const item of overflow) group.append(item.link);
         menu.append(group);
         if (wasInside && focused.isConnected) focused.focus({ preventScroll: true });

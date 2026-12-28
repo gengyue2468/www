@@ -350,13 +350,6 @@ site-nav[data-enhanced] .site-nav-row a {
   padding: 0;
 }
 
-.site-nav-overflow-label {
-  padding: 0.1rem 0.8rem;
-  color: var(--ink-muted);
-  font-size: 0.8em;
-  font-style: italic;
-}
-
 .site-nav-overflow-menu a {
   padding: 0.26rem 0.8rem;
   font-size: 1.2rem;
@@ -384,7 +377,7 @@ tabbed-view .tabs-container > .tabs {
 /* Actions on a tabbed page sits on the same row as the tab bar. */
 tabbed-view .tabs-container {
   position: relative;
-  --tab-actions-width: 7.5rem;
+  --tab-actions-width: 2.5rem;
   --tab-actions-gap: 0.6rem;
 }
 
@@ -552,14 +545,14 @@ site-dropdown[data-positioned] > details > .nav-dropdown-menu {
 }
 
 /* No-JS fallback: keep raw menu links readable and aligned with navigation. */
-site-dropdown:not([data-enhanced]) {
+site-dropdown:not([data-enhanced]):not([data-prerendered]) {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.1rem 0.25rem;
 }
 
-site-dropdown:not([data-enhanced])::before {
+site-dropdown:not([data-enhanced]):not([data-prerendered])::before {
   content: attr(label);
   display: inline-block;
   padding: 0.2rem 0.5rem 0.2rem 0;
@@ -567,7 +560,7 @@ site-dropdown:not([data-enhanced])::before {
   font-style: italic;
 }
 
-site-dropdown[active]:not([data-enhanced])::before {
+site-dropdown[active]:not([data-enhanced]):not([data-prerendered])::before {
   color: inherit;
   font-weight: bold;
 }
@@ -663,7 +656,7 @@ site-dropdown:not([data-enhanced]) a[aria-current="page"] {
   appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.3em;
+  justify-content: center;
   margin: 0;
   padding: 0.2rem 0.5rem;
   border: 0;
@@ -747,6 +740,38 @@ site-dropdown:not([data-enhanced]) a[aria-current="page"] {
   margin-right: 0;
   padding: 0;
   font-size: inherit;
+}
+
+@media (min-width: 761px) {
+  /* Keep the existing directory typography and disclosure. Its float occupies
+     only the margin column, leaving the full text column available immediately.
+     Contain it even on articles shorter than their directory. */
+  section:has(> .table-of-contents) {
+    display: flow-root;
+  }
+
+  .table-of-contents {
+    /* Positioned article headings span the section and otherwise paint over
+       this float, intercepting clicks on its summary and navigation links. */
+    position: relative;
+    z-index: 1;
+    float: right;
+    width: var(--aside-width);
+    margin: 0 calc(100% - var(--width-content) - var(--aside-gap) - var(--aside-width)) 1.5rem var(--aside-gap);
+    overflow-wrap: break-word;
+  }
+
+  /* Only margin content clears the directory; never clear the article's first
+     heading or paragraph. Notes retain their natural order below the float. */
+  section:has(> .table-of-contents) .sidenote,
+  section:has(> .table-of-contents) .marginnote,
+  section:has(> .table-of-contents) figcaption {
+    clear: right;
+  }
+
+  section:has(> .table-of-contents) .fullwidth {
+    clear: right;
+  }
 }
 
 .heading-anchor {
@@ -1282,7 +1307,46 @@ list-collapse > ol > li[hidden] {
 }
 
 .list-collapse-toggle {
-  margin: 0 0 1.4rem var(--width-list-padding);
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65em;
+  margin: 0 0 1.4rem;
+  margin-inline-start: calc(var(--width-list-padding) - 0.55em);
+  padding: 0.3em 0.55em;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--font-size-nav);
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+
+.list-collapse-toggle::after {
+  content: "";
+  flex: none;
+  width: 0.35em;
+  height: 0.35em;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-0.1em) rotate(45deg);
+}
+
+.list-collapse-toggle[aria-expanded="true"]::after {
+  transform: translateY(0.1em) rotate(225deg);
+}
+
+.list-collapse-toggle:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.list-collapse-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* <image-viewer> */

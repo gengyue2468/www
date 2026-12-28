@@ -24,7 +24,7 @@
         }
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "ui-btn list-collapse-toggle";
+        button.className = "list-collapse-toggle";
         button.setAttribute("aria-controls", list.id);
         const group = { list, overflow, button, generatedId, expanded: false };
         const setExpanded = expanded => {

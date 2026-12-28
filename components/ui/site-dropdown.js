@@ -1,10 +1,12 @@
+import icons from "../../src/extensions/dropdown-icons.json";
+
 (() => {
   const tagName = "site-dropdown";
   if (customElements.get(tagName)) return;
 
-  const CHEVRON = '<svg class="ui-chevron" aria-hidden="true" width="1em" height="1em" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"></path></svg>';
+  const CHEVRON = icons.chevron;
   // Hamburger-style menu icon with list bullets, echoing the Nav "Menu" button.
-  const LIST_ICON = '<svg class="ui-list-icon" aria-hidden="true" width="1em" height="1em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="2.5" cy="4" r="0.85" fill="currentColor" stroke="none"></circle><path d="M5.5 4h8"></path><circle cx="2.5" cy="8" r="0.85" fill="currentColor" stroke="none"></circle><path d="M5.5 8h8"></path><circle cx="2.5" cy="12" r="0.85" fill="currentColor" stroke="none"></circle><path d="M5.5 12h8"></path></svg>';
+  const LIST_ICON = icons.list;
   let activeDropdown = null;
   const positionProperties = ["--dropdown-left", "--dropdown-top", "--dropdown-max-width", "--dropdown-max-height"];
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
@@ -25,6 +27,11 @@
     const label = document.createElement("span");
     label.setAttribute("data-dropdown-label", "");
     label.textContent = host.getAttribute("label")?.trim() || "";
+    if (host.hasAttribute("icon-only")) {
+      label.hidden = true;
+      summary.setAttribute("aria-label", ariaLabel || label.textContent);
+      summary.title = label.textContent;
+    }
     summary.append(label);
     if (host.hasAttribute("list-icon")) summary.insertAdjacentHTML("beforeend", ` ${LIST_ICON}`);
     else if (host.hasAttribute("chevron")) summary.insertAdjacentHTML("beforeend", ` ${CHEVRON}`);
