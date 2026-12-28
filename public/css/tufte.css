@@ -340,7 +340,9 @@ label.margin-toggle:not(.sidenote-number) {
   section > dl,
   section > ol,
   section > ul {
-    width: var(--width-list-mobile);
+    width: 100%;
+    box-sizing: border-box;
+    padding-inline-start: var(--width-list-padding-mobile);
   }
 
   figure {

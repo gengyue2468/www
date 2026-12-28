@@ -978,8 +978,8 @@ details > *:not(summary) {
 
 @media (max-width: 760px) {
   .collection-main > ul {
-    width: var(--width-list-mobile);
-    padding-inline-start: var(--width-list-padding);
+    width: 100%;
+    padding-inline-start: var(--width-list-padding-mobile);
   }
 
   .collection-tags-aside {
@@ -1299,6 +1299,19 @@ section > list-collapse > ul,
 section > list-collapse > ol {
   width: var(--width-list);
   padding-inline-start: var(--width-list-padding);
+}
+
+@media (max-width: 760px) {
+  section > list-collapse > ul,
+  section > list-collapse > ol {
+    width: 100%;
+    box-sizing: border-box;
+    padding-inline-start: var(--width-list-padding-mobile);
+  }
+
+  .list-collapse-toggle {
+    margin-inline-start: calc(var(--width-list-padding-mobile) - 0.55em);
+  }
 }
 
 list-collapse > ul > li[hidden],
