@@ -229,14 +229,14 @@ site-nav {
   display: none;
 }
 
-/* Reserve one line until the enhanced navigation has measured its links. */
+/* Match the enhanced one-row layout before the script measures links, so the
+   navigation stays visible instead of popping in after the module loads. */
 html.nav-pending .site-nav {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: 1rem;
   overflow: hidden;
-  visibility: hidden;
 }
 
 html.nav-pending .site-nav-row,
