@@ -8,13 +8,18 @@ export function processTables(html: string): string {
     .on(".table-scroll", {
       element(element) {
         existingWrapper++;
-        element.onEndTag(() => { existingWrapper--; });
+        element.onEndTag(() => {
+          existingWrapper--;
+        });
       },
     })
     .on("table", {
       element(element) {
         if (existingWrapper) return;
-        element.before('<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动">', { html: true });
+        element.before(
+          '<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动">',
+          { html: true },
+        );
         element.after("</div>", { html: true });
       },
     })
@@ -26,7 +31,10 @@ export function processTables(html: string): string {
     .transform(html);
 }
 
-function enhanceContent(_route: string, content: RenderedContent): RenderedContent {
+function enhanceContent(
+  _route: string,
+  content: RenderedContent,
+): RenderedContent {
   return { ...content, html: processTables(content.html) };
 }
 

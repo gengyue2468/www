@@ -604,6 +604,13 @@ status-page > .ui-editorial-main { grid-row: 1 / span 2; }
 .vps-tabs > .tab-list > [role="tab"] {
   padding: 0.35rem 0.75rem;
   font-size: var(--font-size-aside);
+  transition: background-color 0.15s ease;
+}
+.vps-tabs > .tab-list > [role="tab"]:hover {
+  background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.vps-tabs > .tab-list > [role="tab"][aria-selected="true"] {
+  background-color: color-mix(in srgb, var(--ink) 13%, transparent);
 }
 .vps-tabs > .tab-list > [role="tab"][hidden] {
   display: none;

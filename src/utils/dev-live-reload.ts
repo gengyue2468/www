@@ -80,7 +80,10 @@ export function createLiveReloadHub(): LiveReloadHub {
         });
       }
       if (req.signal.aborted) {
-        return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+        return new Response(null, {
+          status: 204,
+          headers: { "Cache-Control": "no-store" },
+        });
       }
 
       let client!: SseClient;
@@ -96,7 +99,10 @@ export function createLiveReloadHub(): LiveReloadHub {
           clients.add(client);
           signal.addEventListener("abort", abortListener, { once: true });
           send(client, "retry: 1500\n\n");
-          send(client, `event: hello\ndata: ${JSON.stringify({ buildId })}\n\n`);
+          send(
+            client,
+            `event: hello\ndata: ${JSON.stringify({ buildId })}\n\n`,
+          );
         },
         cancel() {
           if (client) removeClient(client);
@@ -107,7 +113,7 @@ export function createLiveReloadHub(): LiveReloadHub {
         headers: {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-store",
-          "Connection": "keep-alive",
+          Connection: "keep-alive",
           "X-Accel-Buffering": "no",
         },
       });

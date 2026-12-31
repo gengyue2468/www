@@ -14,7 +14,7 @@ export async function emitHashedTextAsset(
   directory: string,
   baseName: string,
   extension: string,
-  content: string
+  content: string,
 ): Promise<string> {
   const fileName = `${baseName}.${contentHash(content)}${extension}`;
   const destinationPath = join(directory, fileName);

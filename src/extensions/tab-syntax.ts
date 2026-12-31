@@ -13,7 +13,8 @@ export interface TabsOptions {
   defaultTab?: string;
 }
 
-export const TABS_INFO = /^tabs(?:\s+(?:view|lazy|default=[A-Za-z0-9_-]+))*\s*$/;
+export const TABS_INFO =
+  /^tabs(?:\s+(?:view|lazy|default=[A-Za-z0-9_-]+))*\s*$/;
 export const TAB_ITEM_INFO = /^tab-item\s+(.+?)(?:\s+\{([^}]*)\})?\s*$/;
 
 export function parseTabsOptions(info: string): TabsOptions {
@@ -22,14 +23,16 @@ export function parseTabsOptions(info: string): TabsOptions {
   for (const token of tokens) {
     if (token === "view") options.view = true;
     else if (token === "lazy") options.lazy = true;
-    else if (token.startsWith("default=")) options.defaultTab = token.slice("default=".length);
+    else if (token.startsWith("default="))
+      options.defaultTab = token.slice("default=".length);
   }
   return options;
 }
 
 function parseTabItemAttrs(raw: string): { id?: string; external?: string } {
   const attrs: { id?: string; external?: string } = {};
-  const pattern = /#([A-Za-z0-9_-]+)|([A-Za-z][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|([^\s]+)))?/g;
+  const pattern =
+    /#([A-Za-z0-9_-]+)|([A-Za-z][\w-]*)(?:=(?:"([^"]*)"|'([^']*)'|([^\s]+)))?/g;
   for (const match of raw.matchAll(pattern)) {
     if (match[1]) {
       attrs.id = match[1];
@@ -61,22 +64,33 @@ function slugifyTitle(value: string): string {
   return slug || "section";
 }
 
-export function resolveTabSectionId(explicitId: string | undefined, title: string): string {
+export function resolveTabSectionId(
+  explicitId: string | undefined,
+  title: string,
+): string {
   const raw = (explicitId || title).trim();
   return /^[A-Za-z0-9_-]+$/.test(raw) ? raw : slugifyTitle(raw);
 }
 
-export function safeExternalTabUrl(value: string | undefined): string | undefined {
+export function safeExternalTabUrl(
+  value: string | undefined,
+): string | undefined {
   if (!value || !/^https?:\/\//i.test(value)) return undefined;
   try {
     const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:" ? value : undefined;
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? value
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
-import { isFenceClosing, parseFenceOpening, type MarkdownFence } from "../utils/markdown-scan.js";
+import {
+  isFenceClosing,
+  parseFenceOpening,
+  type MarkdownFence,
+} from "../utils/markdown-scan.js";
 
 /**
  * Turn a page's `tabs view` Markdown into plain `##` sections for LLMs.
@@ -85,17 +99,22 @@ import { isFenceClosing, parseFenceOpening, type MarkdownFence } from "../utils/
 export function renderTabbedViewMarkdown(markdown: string): string {
   const lines = markdown.split(/\r?\n/);
   const output: string[] = [];
-  const colonCount = (line: string): number => line.match(/^:+/)?.[0].length || 0;
+  const colonCount = (line: string): number =>
+    line.match(/^:+/)?.[0].length || 0;
   const closingFenceLine = (line: string, minimum: number): boolean => {
     const count = colonCount(line);
     return count >= minimum && line.slice(count).trim() === "";
   };
-  const openingTabs = (line: string): { markers: number; options: TabsOptions } | null => {
+  const openingTabs = (
+    line: string,
+  ): { markers: number; options: TabsOptions } | null => {
     const match = line.match(/^(:{3,})\s+(.+)$/);
     if (!match || !TABS_INFO.test(match[2])) return null;
     return { markers: match[1].length, options: parseTabsOptions(match[2]) };
   };
-  const openingItem = (line: string): { markers: number; info: TabItemInfo } | null => {
+  const openingItem = (
+    line: string,
+  ): { markers: number; info: TabItemInfo } | null => {
     const match = line.match(/^(:{3,})\s+(.+)$/);
     const info = match ? parseTabItemInfo(match[2]) : null;
     if (!match || !info) return null;
@@ -130,7 +149,10 @@ export function renderTabbedViewMarkdown(markdown: string): string {
 
     cursor++;
     const sections: Array<{ title: string; body: string }> = [];
-    while (cursor < lines.length && !closingFenceLine(lines[cursor], tabs.markers)) {
+    while (
+      cursor < lines.length &&
+      !closingFenceLine(lines[cursor], tabs.markers)
+    ) {
       const itemLine = lines[cursor];
       const itemFence = parseFenceOpening(itemLine);
       if (itemFence) {
@@ -177,7 +199,11 @@ export function renderTabbedViewMarkdown(markdown: string): string {
       sections.push({ title: item.info.title, body: body.join("\n").trim() });
     }
     if (cursor < lines.length) cursor++;
-    output.push(sections.map(section => `## ${section.title}\n\n${section.body}`).join("\n\n"));
+    output.push(
+      sections
+        .map((section) => `## ${section.title}\n\n${section.body}`)
+        .join("\n\n"),
+    );
   }
 
   return output.join("\n");

@@ -14,13 +14,17 @@ export function addSidenoteConnector(html: string): string {
 
 export const sidenotePlugin: Plugin = {
   name: "sidenote-connectors",
-  clientScripts: [{
-    key: "sidenote-connectors",
-    fileName: "sidenote-connectors",
-    sourcePath: "article/sidenote-connectors.js",
-  }],
-  webComponents: [{
-    tagName: COMPONENT_TAG,
-    scriptKey: "sidenote-connectors",
-  }],
+  clientScripts: [
+    {
+      key: "sidenote-connectors",
+      fileName: "sidenote-connectors",
+      sourcePath: "article/sidenote-connectors.ts",
+    },
+  ],
+  webComponents: [
+    {
+      tagName: COMPONENT_TAG,
+      scriptKey: "sidenote-connectors",
+    },
+  ],
 };

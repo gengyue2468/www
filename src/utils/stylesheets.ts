@@ -24,11 +24,13 @@ export const SITE_STYLESHEETS = [
 
 export async function loadSiteCss(
   files: readonly string[] = SITE_STYLESHEETS,
-  publicDir = config.dirs.public
+  publicDir = config.dirs.public,
 ): Promise<string> {
-  const paths = files.map(file => join(publicDir, file));
+  const paths = files.map((file) => join(publicDir, file));
   try {
-    const sources = await Promise.all(paths.map(path => Bun.file(path).text()));
+    const sources = await Promise.all(
+      paths.map((path) => Bun.file(path).text()),
+    );
     return sources.join("\n");
   } catch (err) {
     throw AppError.fromError(err, ErrorCode.FILE_READ_ERROR, {
@@ -41,7 +43,7 @@ export async function loadSiteCss(
 export async function getMinifiedCss(
   files: readonly string[] = SITE_STYLESHEETS,
   filename = "site.css",
-  publicDir = config.dirs.public
+  publicDir = config.dirs.public,
 ): Promise<string> {
   return minifyCss(await loadSiteCss(files, publicDir), filename);
 }

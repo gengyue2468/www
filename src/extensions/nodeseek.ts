@@ -6,18 +6,34 @@ import { renderContentTabs } from "./content-tabs.js";
 // ── ANSI SGR → HTML ──────────────────────────────────────────────────────────
 
 const ANSI256_PALETTE = [
-  "#000000", "#800000", "#008000", "#808000", "#000080", "#800080", "#008080", "#c0c0c0",
-  "#808080", "#ff0000", "#00ff00", "#ffff00", "#0000ff", "#ff00ff", "#00ffff", "#ffffff",
+  "#000000",
+  "#800000",
+  "#008000",
+  "#808000",
+  "#000080",
+  "#800080",
+  "#008080",
+  "#c0c0c0",
+  "#808080",
+  "#ff0000",
+  "#00ff00",
+  "#ffff00",
+  "#0000ff",
+  "#ff00ff",
+  "#00ffff",
+  "#ffffff",
 ];
 
 const FG: Record<number, string> = Object.fromEntries(
-  [...Array(8).keys(), ...Array.from({ length: 8 }, (_, i) => i + 8)]
-    .map(index => [index < 8 ? index + 30 : index + 82, ansi256ToHex(index)])
+  [...Array(8).keys(), ...Array.from({ length: 8 }, (_, i) => i + 8)].map(
+    (index) => [index < 8 ? index + 30 : index + 82, ansi256ToHex(index)],
+  ),
 );
 
 const BG: Record<number, string> = Object.fromEntries(
-  [...Array(8).keys(), ...Array.from({ length: 8 }, (_, i) => i + 8)]
-    .map(index => [index < 8 ? index + 40 : index + 92, ansi256ToHex(index)])
+  [...Array(8).keys(), ...Array.from({ length: 8 }, (_, i) => i + 8)].map(
+    (index) => [index < 8 ? index + 40 : index + 92, ansi256ToHex(index)],
+  ),
 );
 
 function ansi256ToHex(n: number): string {
@@ -36,7 +52,7 @@ function ansi256ToHex(n: number): string {
 }
 
 function rgbToHex(red: number, green: number, blue: number): string {
-  return `#${[red, green, blue].map(value => value.toString(16).padStart(2, "0")).join("")}`;
+  return `#${[red, green, blue].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
 interface AnsiState {
@@ -51,8 +67,13 @@ function applyCodes(codes: number[], s: AnsiState): void {
   let i = 0;
   while (i < codes.length) {
     const c = Number.isFinite(codes[i]) ? codes[i] : 0;
-    if (c === 0) { s.fg = ""; s.bg = ""; s.bold = false; s.italic = false; s.underline = false; }
-    else if (c === 1) s.bold = true;
+    if (c === 0) {
+      s.fg = "";
+      s.bg = "";
+      s.bold = false;
+      s.italic = false;
+      s.underline = false;
+    } else if (c === 1) s.bold = true;
     else if (c === 3) s.italic = true;
     else if (c === 4) s.underline = true;
     else if (c === 22) s.bold = false;
@@ -71,7 +92,7 @@ function applyCodes(codes: number[], s: AnsiState): void {
         s[t] = rgbToHex(
           Math.max(0, Math.min(255, codes[i + 2])),
           Math.max(0, Math.min(255, codes[i + 3])),
-          Math.max(0, Math.min(255, codes[i + 4]))
+          Math.max(0, Math.min(255, codes[i + 4])),
         );
         i += 4;
       }
@@ -102,17 +123,22 @@ interface CsiSequence {
 }
 
 function readCsiSequence(raw: string, index: number): CsiSequence | null {
-  const start = raw[index] === "\x1b" && raw[index + 1] === "["
-    ? index + 2
-    : raw[index] === "\x9b"
-      ? index + 1
-      : -1;
+  const start =
+    raw[index] === "\x1b" && raw[index + 1] === "["
+      ? index + 2
+      : raw[index] === "\x9b"
+        ? index + 1
+        : -1;
   if (start === -1) return null;
 
   for (let cursor = start; cursor < raw.length; cursor++) {
     const code = raw.charCodeAt(cursor);
     if (code >= 0x40 && code <= 0x7e) {
-      return { end: cursor + 1, params: raw.slice(start, cursor), final: raw[cursor] };
+      return {
+        end: cursor + 1,
+        params: raw.slice(start, cursor),
+        final: raw[cursor],
+      };
     }
   }
   return null;
@@ -122,8 +148,8 @@ function sequenceParams(params: string): number[] {
   return params
     .replace(/^[?>]/, "")
     .split(";")
-    .map(value => value === "" ? 0 : Number(value))
-    .filter(value => Number.isFinite(value));
+    .map((value) => (value === "" ? 0 : Number(value)))
+    .filter((value) => Number.isFinite(value));
 }
 
 function eraseLine(line: AnsiCell[], cursor: number, mode: number): void {
@@ -138,7 +164,12 @@ function eraseLine(line: AnsiCell[], cursor: number, mode: number): void {
   }
 }
 
-function clearScreen(lines: AnsiCell[][], lineIndex: number, cursor: number, mode: number): { lineIndex: number; cursor: number } {
+function clearScreen(
+  lines: AnsiCell[][],
+  lineIndex: number,
+  cursor: number,
+  mode: number,
+): { lineIndex: number; cursor: number } {
   if (mode === 2 || mode === 3) {
     lines.length = 1;
     lines[0].length = 0;
@@ -162,7 +193,7 @@ function applyCsiSequence(
   state: AnsiState,
   lines: AnsiCell[][],
   lineIndex: number,
-  cursor: number
+  cursor: number,
 ): { lineIndex: number; cursor: number } {
   const params = sequenceParams(sequence.params);
   const first = params[0] ?? 0;
@@ -192,7 +223,13 @@ function applyCsiSequence(
 }
 
 export function parseAnsiToHtml(raw: string): string {
-  const state: AnsiState = { fg: "", bg: "", bold: false, italic: false, underline: false };
+  const state: AnsiState = {
+    fg: "",
+    bg: "",
+    bold: false,
+    italic: false,
+    underline: false,
+  };
   const lines: AnsiCell[][] = [[]];
   let lineIndex = 0;
   let cursor = 0;
@@ -205,11 +242,19 @@ export function parseAnsiToHtml(raw: string): string {
   };
 
   for (let index = 0; index < raw.length;) {
-    const csi = (raw[index] === "\x1b" && raw[index + 1] === "[") || raw[index] === "\x9b";
+    const csi =
+      (raw[index] === "\x1b" && raw[index + 1] === "[") ||
+      raw[index] === "\x9b";
     if (csi) {
       const sequence = readCsiSequence(raw, index);
       if (sequence) {
-        const result = applyCsiSequence(sequence, state, lines, lineIndex, cursor);
+        const result = applyCsiSequence(
+          sequence,
+          state,
+          lines,
+          lineIndex,
+          cursor,
+        );
         lineIndex = result.lineIndex;
         cursor = result.cursor;
         index = sequence.end;
@@ -220,7 +265,12 @@ export function parseAnsiToHtml(raw: string): string {
     if (raw[index] === "\x1b" || raw[index] === "\x9b") {
       if (raw[index] === "\x1b" && raw[index + 1] === "]") {
         index += 2;
-        while (index < raw.length && raw[index] !== "\x07" && !(raw[index] === "\x1b" && raw[index + 1] === "\\")) index++;
+        while (
+          index < raw.length &&
+          raw[index] !== "\x07" &&
+          !(raw[index] === "\x1b" && raw[index + 1] === "\\")
+        )
+          index++;
         index += raw[index] === "\x1b" ? 2 : 1;
       } else {
         index += raw[index] === "\x1b" ? 2 : 1;
@@ -272,17 +322,23 @@ export function parseAnsiToHtml(raw: string): string {
   }
   if (segments.length > 0) segments.pop();
 
-  return segments.map(segment =>
-    segment.style
-      ? `<span style="${segment.style}">${escapeHtml(segment.text)}</span>`
-      : escapeHtml(segment.text)
-  ).join("");
+  return segments
+    .map((segment) =>
+      segment.style
+        ? `<span style="${segment.style}">${escapeHtml(segment.text)}</span>`
+        : escapeHtml(segment.text),
+    )
+    .join("");
 }
 
 // ── Nodeseek block parser ────────────────────────────────────────────────────
 
 function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 export function processNqBlock(raw: string, groupId = 0): string {
@@ -350,27 +406,27 @@ export function processNqBlock(raw: string, groupId = 0): string {
     return `<div class="nq-container">${escapeHtml(raw)}</div>`;
   }
 
-  return renderContentTabs(tabs.map((tab, idx) => ({
-    title: tab.title,
-    html: renderTabContent(tab.content.join("\n"), `nq-${groupId}-${idx}`),
-  })), `nq-${groupId}`);
+  return renderContentTabs(
+    tabs.map((tab, idx) => ({
+      title: tab.title,
+      html: renderTabContent(tab.content.join("\n"), `nq-${groupId}-${idx}`),
+    })),
+    `nq-${groupId}`,
+  );
 }
 
 function renderTabContent(content: string, tabIdPrefix: string): string {
   const ansiBlocks = new Map<string, string>();
   let ansiIndex = 0;
-  const markdown = content.replace(
-    /```ansi\n([\s\S]*?)```/g,
-    (_, code) => {
-      const placeholder = `NQ_ANSI_PLACEHOLDER_${ansiIndex}`;
-      ansiBlocks.set(
-        String(ansiIndex),
-        `<pre class="ansi-block"><code>${parseAnsiToHtml(code)}</code></pre>`
-      );
-      ansiIndex++;
-      return `\n\n${placeholder}\n\n`;
-    }
-  );
+  const markdown = content.replace(/```ansi\n([\s\S]*?)```/g, (_, code) => {
+    const placeholder = `NQ_ANSI_PLACEHOLDER_${ansiIndex}`;
+    ansiBlocks.set(
+      String(ansiIndex),
+      `<pre class="ansi-block"><code>${parseAnsiToHtml(code)}</code></pre>`,
+    );
+    ansiIndex++;
+    return `\n\n${placeholder}\n\n`;
+  });
 
   let rendered = getMarkdownIt().render(markdown, { tabIdPrefix });
   for (const [index, block] of ansiBlocks) {
@@ -427,7 +483,7 @@ function processAnsiCodeBlocks(html: string): string {
         .replace(/&quot;/g, '"')
         .replace(/&#39;/g, "'");
       return `<pre class="ansi-block"><code>${parseAnsiToHtml(decoded)}</code></pre>`;
-    }
+    },
   );
 }
 

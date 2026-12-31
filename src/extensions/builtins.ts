@@ -14,7 +14,7 @@ import { contentTabsPlugin } from "./content-tabs.js";
 import { tabbedViewPlugin } from "./tabbed-view.js";
 import { tablesPlugin } from "./tables.js";
 import { dropdownPlugin } from "./dropdown.js";
-import { siteNavPlugin } from "./site-nav.js";
+import { navPlugin } from "./nav.js";
 import { dialogPlugin } from "./dialog.js";
 import { toastPlugin } from "./toast.js";
 import { listCollapsePlugin } from "./list-collapse.js";
@@ -47,7 +47,7 @@ export function registerBuiltInPlugins(): void {
     ttydTerminalPlugin,
     tablesPlugin,
     dropdownPlugin,
-    siteNavPlugin,
+    navPlugin,
     dialogPlugin,
     toastPlugin,
     listCollapsePlugin,

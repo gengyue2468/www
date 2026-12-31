@@ -25,6 +25,7 @@ export interface AssetManifest {
   pagesStylesheetHref: string;
   fontStylesheetHref: string;
   katexStylesheetHref: string;
+  litRuntimeHref: string;
   scripts: Record<string, string>;
 }
 
@@ -49,7 +50,7 @@ export interface NavItem {
   menuOrder?: number;
   /** Optional dropdown group subtitle. Consecutive visible items are grouped. */
   group?: string;
-  children?: Omit<NavItem, 'children'>[];
+  children?: Omit<NavItem, "children">[];
 }
 
 export interface UmamiConfig {

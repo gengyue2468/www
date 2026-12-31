@@ -15,19 +15,23 @@ export class AppError extends Error {
     message: string,
     public code: ErrorCode,
     public context?: Record<string, unknown>,
-    public cause?: Error
+    public cause?: Error,
   ) {
     super(message);
     this.name = "AppError";
   }
 
-  static fromError(err: unknown, code: ErrorCode, context?: Record<string, unknown>): AppError {
+  static fromError(
+    err: unknown,
+    code: ErrorCode,
+    context?: Record<string, unknown>,
+  ): AppError {
     if (err instanceof AppError) {
       return new AppError(
         err.message,
         err.code,
         { ...err.context, ...context },
-        err.cause || err
+        err.cause || err,
       );
     }
     const original = err instanceof Error ? err : new Error(String(err));
@@ -51,7 +55,11 @@ export class AppError extends Error {
 }
 
 export function isENOENT(err: unknown): boolean {
-  return err instanceof Error && "code" in err && (err as { code?: string }).code === "ENOENT";
+  return (
+    err instanceof Error &&
+    "code" in err &&
+    (err as { code?: string }).code === "ENOENT"
+  );
 }
 
 export interface ErrorReporter {
@@ -62,7 +70,10 @@ export interface ErrorReporter {
 
 export class ConsoleErrorReporter implements ErrorReporter {
   private errors: AppError[] = [];
-  private warnings: Array<{ message: string; context?: Record<string, unknown> }> = [];
+  private warnings: Array<{
+    message: string;
+    context?: Record<string, unknown>;
+  }> = [];
 
   report(error: AppError): void {
     this.errors.push(error);

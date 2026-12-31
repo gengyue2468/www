@@ -5,8 +5,13 @@ import texmath from "markdown-it-texmath";
 import matter from "gray-matter";
 import type { Note, RenderedContent, FrontMatter } from "../types.js";
 import config from "../config.js";
-import { getMarkdownProcessors, getNoteProcessors, getContainers, getPluginVersion } from "../extensions/plugin.js";
-import type { NoteProcessor } from "../extensions/plugin.js";
+import {
+  getMarkdownProcessors,
+  getNoteProcessors,
+  getContainers,
+  getPluginVersion,
+} from "../extensions/plugin.js";
+import type { MarkdownToken, NoteProcessor } from "../extensions/plugin.js";
 import { AppError, ErrorCode } from "./errors.js";
 import { getCachedRender, setCachedRender } from "./cache.js";
 import { sanitizeHtml } from "./html.js";
@@ -57,7 +62,7 @@ export function getMarkdownIt(): MarkdownIt {
   });
   md.use(container, "fold", {
     validate: (params: string) => params.trim().match(/^fold\s+(.*)$/),
-    render: (tokens: any[], idx: number) => {
+    render: (tokens: MarkdownToken[], idx: number) => {
       const m = tokens[idx].info.trim().match(/^fold\s+(.*)$/);
       if (tokens[idx].nesting === 1) {
         const title = m ? md!.utils.escapeHtml(m[1]) : "";
@@ -69,12 +74,20 @@ export function getMarkdownIt(): MarkdownIt {
   });
 
   md.use(container, "admonition", {
-    validate: (params: string) => params.trim().match(/^(note|tip|warning|danger)(?:\s+(.*))?$/i),
-    render: (tokens: any[], idx: number) => {
-      const match = tokens[idx].info.trim().match(/^(note|tip|warning|danger)(?:\s+(.*))?$/i);
+    validate: (params: string) =>
+      params.trim().match(/^(note|tip|warning|danger)(?:\s+(.*))?$/i),
+    render: (tokens: MarkdownToken[], idx: number) => {
+      const match = tokens[idx].info
+        .trim()
+        .match(/^(note|tip|warning|danger)(?:\s+(.*))?$/i);
       if (tokens[idx].nesting === 1) {
         const type = (match?.[1] || "note").toLowerCase();
-        const defaultTitles: Record<string, string> = { note: "注", tip: "提示", warning: "注意", danger: "警告" };
+        const defaultTitles: Record<string, string> = {
+          note: "注",
+          tip: "提示",
+          warning: "注意",
+          danger: "警告",
+        };
         const title = match?.[2]?.trim() || defaultTitles[type];
         return `<aside class="admonition admonition-${type}" role="note"><p class="admonition-title">${md!.utils.escapeHtml(title)}</p>\n`;
       }
@@ -84,7 +97,7 @@ export function getMarkdownIt(): MarkdownIt {
 
   md.use(container, "fullwidth", {
     validate: (params: string) => params.trim().match(/^fullwidth$/i),
-    render: (tokens: any[], idx: number) => {
+    render: (tokens: MarkdownToken[], idx: number) => {
       if (tokens[idx].nesting === 1) {
         return `<div class="fullwidth-content">\n`;
       } else {
@@ -94,10 +107,13 @@ export function getMarkdownIt(): MarkdownIt {
   });
 
   md.use(container, "banner", {
-    validate: (params: string) => params.trim().match(/^banner(?:\s+([A-Za-z0-9_-]+))?$/),
-    render: (tokens: any[], idx: number) => {
+    validate: (params: string) =>
+      params.trim().match(/^banner(?:\s+([A-Za-z0-9_-]+))?$/),
+    render: (tokens: MarkdownToken[], idx: number) => {
       if (tokens[idx].nesting === 1) {
-        const match = tokens[idx].info.trim().match(/^banner(?:\s+([A-Za-z0-9_-]+))?$/);
+        const match = tokens[idx].info
+          .trim()
+          .match(/^banner(?:\s+([A-Za-z0-9_-]+))?$/);
         const extraClass = match?.[1] ? ` ${match[1]}` : "";
         return `<div class="ui-banner${extraClass}" role="note">\n`;
       }
@@ -107,7 +123,7 @@ export function getMarkdownIt(): MarkdownIt {
 
   md.use(container, "embed", {
     validate: (params: string) => params.trim().match(/^embed\b/i),
-    render: (tokens: any[], idx: number) => {
+    render: (tokens: MarkdownToken[], idx: number) => {
       const info = tokens[idx].info.trim();
       const params = parseEmbedParams(info);
       if (tokens[idx].nesting === 1) {
@@ -147,7 +163,10 @@ async function getNoteProcessorsList(): Promise<NoteProcessor[]> {
 }
 
 function parseEmbedParams(info: string): { src: string; title: string } | null {
-  const trimmed = info.trim().replace(/^embed\s+/i, "").trim();
+  const trimmed = info
+    .trim()
+    .replace(/^embed\s+/i, "")
+    .trim();
   const srcMatch = trimmed.match(/src=["']([^"']*)["']/);
   if (!srcMatch) return null;
   const src = srcMatch[1].trim();
@@ -176,7 +195,9 @@ function skipHtml(text: string, index: number): number | null {
     return end === -1 ? text.length : end + 3;
   }
 
-  const block = text.slice(index).match(/^<(script|style|pre|textarea)\b[^>]*>/i);
+  const block = text
+    .slice(index)
+    .match(/^<(script|style|pre|textarea)\b[^>]*>/i);
   if (block) {
     const closing = new RegExp(`</${block[1]}\\s*>`, "ig");
     closing.lastIndex = index + block[0].length;
@@ -224,7 +245,10 @@ function skipMarkdownLink(text: string, index: number): number | null {
   return skipLinkDestination(text, closingBracket);
 }
 
-function skipLinkDestination(text: string, closingBracket: number): number | null {
+function skipLinkDestination(
+  text: string,
+  closingBracket: number,
+): number | null {
   let cursor = closingBracket + 1;
   while (/\s/.test(text[cursor] || "")) cursor++;
   if (text[cursor] !== "(") return null;
@@ -302,14 +326,22 @@ function findNoteEnd(text: string, startPos: number): number {
   return -1;
 }
 
-function getNoteStart(text: string, index: number): { type: Note["type"]; contentStart: number } | null {
+function getNoteStart(
+  text: string,
+  index: number,
+): { type: Note["type"]; contentStart: number } | null {
   if (index > 0 && text[index - 1] === "!") return null;
-  if (text.startsWith("[^", index)) return { type: "sidenote", contentStart: index + 2 };
-  if (text.startsWith("[note:", index)) return { type: "marginnote", contentStart: index + 6 };
+  if (text.startsWith("[^", index))
+    return { type: "sidenote", contentStart: index + 2 };
+  if (text.startsWith("[note:", index))
+    return { type: "marginnote", contentStart: index + 6 };
   return null;
 }
 
-function processNoteSyntax(markdown: string): { processed: string; notes: Note[] } {
+function processNoteSyntax(markdown: string): {
+  processed: string;
+  notes: Note[];
+} {
   const notes: Note[] = [];
   const output: string[] = [];
   const sidenotePrefix = `<!-- ${config.placeholders.sidenote}_`;
@@ -333,7 +365,9 @@ function processNoteSyntax(markdown: string): { processed: string; notes: Note[]
     }
 
     if (markdown[cursor] === "\\") {
-      output.push(markdown.slice(cursor, Math.min(cursor + 2, markdown.length)));
+      output.push(
+        markdown.slice(cursor, Math.min(cursor + 2, markdown.length)),
+      );
       cursor += 2;
       continue;
     }
@@ -384,7 +418,8 @@ function processNoteSyntax(markdown: string): { processed: string; notes: Note[]
     }
 
     const content = markdown.slice(start.contentStart, end);
-    const prefix = start.type === "sidenote" ? sidenotePrefix : marginnotePrefix;
+    const prefix =
+      start.type === "sidenote" ? sidenotePrefix : marginnotePrefix;
     const placeholder = `${prefix}${noteCounter} -->`;
     notes.push({ type: start.type, content, placeholder });
     output.push(placeholder);
@@ -422,7 +457,9 @@ function normalizeMathWhitespace(markdown: string): string {
     }
 
     if (markdown[cursor] === "\\") {
-      output.push(markdown.slice(cursor, Math.min(cursor + 2, markdown.length)));
+      output.push(
+        markdown.slice(cursor, Math.min(cursor + 2, markdown.length)),
+      );
       cursor += 2;
       continue;
     }
@@ -445,7 +482,11 @@ function normalizeMathWhitespace(markdown: string): string {
       }
     }
 
-    if (markdown[cursor] === "$" && markdown[cursor + 1] !== "$" && markdown[cursor - 1] !== "$") {
+    if (
+      markdown[cursor] === "$" &&
+      markdown[cursor + 1] !== "$" &&
+      markdown[cursor - 1] !== "$"
+    ) {
       let end = cursor + 1;
       while (end < markdown.length) {
         if (markdown[end] === "\\") {
@@ -474,7 +515,9 @@ function normalizeMathWhitespace(markdown: string): string {
   return output.join("");
 }
 
-async function applyPluginNoteProcessors(markdown: string): Promise<{ processed: string; notes: Note[] }> {
+async function applyPluginNoteProcessors(
+  markdown: string,
+): Promise<{ processed: string; notes: Note[] }> {
   const processors = await getNoteProcessorsList();
   if (processors.length === 0) return { processed: markdown, notes: [] };
 
@@ -484,16 +527,23 @@ async function applyPluginNoteProcessors(markdown: string): Promise<{ processed:
 
   for (const proc of processors) {
     // Clone the pattern without stateful flags so captures work for global regexes.
-    const pattern = new RegExp(proc.pattern.source, proc.pattern.flags.replace(/[gy]/g, ""));
+    const pattern = new RegExp(
+      proc.pattern.source,
+      proc.pattern.flags.replace(/[gy]/g, ""),
+    );
     let searchIndex = 0;
 
     while (true) {
       const match = pattern.exec(processed.substring(searchIndex));
       if (!match) break;
       if (match[0].length === 0) {
-        throw new AppError(`Note processor '${proc.name}' matched an empty string`, ErrorCode.PLUGIN_ERROR, {
-          processor: proc.name,
-        });
+        throw new AppError(
+          `Note processor '${proc.name}' matched an empty string`,
+          ErrorCode.PLUGIN_ERROR,
+          {
+            processor: proc.name,
+          },
+        );
       }
 
       const matchStart = searchIndex + match.index!;
@@ -502,7 +552,10 @@ async function applyPluginNoteProcessors(markdown: string): Promise<{ processed:
       const placeholder = `<!-- ${proc.prefix}_${noteCounter} -->`;
 
       notes.push({ type: noteType, content, placeholder });
-      processed = processed.substring(0, matchStart) + placeholder + processed.substring(matchStart + match[0].length);
+      processed =
+        processed.substring(0, matchStart) +
+        placeholder +
+        processed.substring(matchStart + match[0].length);
       searchIndex = matchStart + placeholder.length;
       noteCounter++;
     }
@@ -514,40 +567,40 @@ async function applyPluginNoteProcessors(markdown: string): Promise<{ processed:
 function applyHtmlTransforms(html: string): string {
   html = html.replace(
     /<img\s+([^>]*?)alt="([^"]*)"([^>]*?)>/gi,
-    (match, before, alt, after) => alt.trim()
-      ? `<figure><img ${before}alt="${alt}"${after}><figcaption>${escapeHtmlText(decodeHtmlEntities(alt))}</figcaption></figure>`
-      : match
+    (match, before, alt, after) =>
+      alt.trim()
+        ? `<figure><img ${before}alt="${alt}"${after}><figcaption>${escapeHtmlText(decodeHtmlEntities(alt))}</figcaption></figure>`
+        : match,
   );
 
   html = html.replace(
     /<img\s+(?![^>]*\bloading=)([^>]*?)>/gi,
-    '<img loading="lazy" decoding="async" $1>'
+    '<img loading="lazy" decoding="async" $1>',
   );
 
   return html;
 }
 
 function fixFigureInParagraphs(html: string): string {
-  return html.replace(
-    /<p>([\s\S]*?)<\/p>/gi,
-    (match, inner) => {
-      if (!inner.includes('<figure>')) return match;
-      const parts = inner.split(/(<figure>[\s\S]*?<\/figure>)/gi);
-      const result: string[] = [];
-      for (const part of parts) {
-        if (part.match(/^<figure>/i)) {
-          result.push(part);
-        } else if (part.trim()) {
-          result.push(`<p>${part}</p>`);
-        }
+  return html.replace(/<p>([\s\S]*?)<\/p>/gi, (match, inner) => {
+    if (!inner.includes("<figure>")) return match;
+    const parts = inner.split(/(<figure>[\s\S]*?<\/figure>)/gi);
+    const result: string[] = [];
+    for (const part of parts) {
+      if (part.match(/^<figure>/i)) {
+        result.push(part);
+      } else if (part.trim()) {
+        result.push(`<p>${part}</p>`);
       }
-      return result.join('') || match;
     }
-  );
+    return result.join("") || match;
+  });
 }
 
 function headingSlug(text: string): string {
-  const normalized = decodeHtmlEntities(htmlToPlainText(text)).normalize("NFKC").trim();
+  const normalized = decodeHtmlEntities(htmlToPlainText(text))
+    .normalize("NFKC")
+    .trim();
   const slug = normalized
     .replace(/[^\p{L}\p{N}\s_-]+/gu, "")
     .replace(/[\s_-]+/g, "-")
@@ -558,19 +611,22 @@ function headingSlug(text: string): string {
 
 export function addHeadingAnchors(html: string): string {
   const usedIds = new Set<string>();
-  return html.replace(/<h([2-4])([^>]*)>([\s\S]*?)<\/h\1>/gi, (match, level, attributes = "", inner) => {
-    const baseId = attributes.match(/\bid="([^"]+)"/i)?.[1] || headingSlug(inner);
-    let id = baseId;
-    let suffix = 2;
-    while (usedIds.has(id)) id = `${baseId}-${suffix++}`;
-    usedIds.add(id);
-    const nextAttributes = /\bid="[^"]*"/i.test(attributes)
-      ? attributes.replace(/\bid="[^"]*"/i, `id="${escapeHtmlAttr(id)}"`)
-      : `${attributes} id="${escapeHtmlAttr(id)}"`;
-    const label = escapeHtmlAttr(decodeHtmlEntities(htmlToPlainText(inner)));
-    return `<h${level}${nextAttributes}><a class="heading-anchor" href="#${escapeHtmlAttr(id)}" aria-label="链接到${label}"></a>${inner}</h${level}>`;
-  });
-
+  return html.replace(
+    /<h([2-4])([^>]*)>([\s\S]*?)<\/h\1>/gi,
+    (match, level, attributes = "", inner) => {
+      const baseId =
+        attributes.match(/\bid="([^"]+)"/i)?.[1] || headingSlug(inner);
+      let id = baseId;
+      let suffix = 2;
+      while (usedIds.has(id)) id = `${baseId}-${suffix++}`;
+      usedIds.add(id);
+      const nextAttributes = /\bid="[^"]*"/i.test(attributes)
+        ? attributes.replace(/\bid="[^"]*"/i, `id="${escapeHtmlAttr(id)}"`)
+        : `${attributes} id="${escapeHtmlAttr(id)}"`;
+      const label = escapeHtmlAttr(decodeHtmlEntities(htmlToPlainText(inner)));
+      return `<h${level}${nextAttributes}><a class="heading-anchor" href="#${escapeHtmlAttr(id)}" aria-label="链接到${label}"></a>${inner}</h${level}>`;
+    },
+  );
 }
 
 interface TocNode {
@@ -600,8 +656,9 @@ function buildTocTree(entries: Array<Omit<TocNode, "children">>): TocNode[] {
 }
 
 function renderTocTree(nodes: TocNode[]): string {
-  const items = nodes.map(node => {
-    const children = node.children.length > 0 ? renderTocTree(node.children) : "";
+  const items = nodes.map((node) => {
+    const children =
+      node.children.length > 0 ? renderTocTree(node.children) : "";
     return `<li><a href="#${escapeHtmlAttr(node.id)}">${escapeHtmlText(node.title)}</a>${children}</li>`;
   });
   return `<ol>${items.join("")}</ol>`;
@@ -609,12 +666,23 @@ function renderTocTree(nodes: TocNode[]): string {
 
 export function generateTableOfContents(html: string): string {
   const entries: Array<Omit<TocNode, "children">> = [];
-  html.replace(/<h([2-4])([^>]*)>([\s\S]*?)<\/h\1>/gi, (_match, level, attributes = "", inner) => {
-    const id = attributes.match(/\bid="([^"]+)"/i)?.[1];
-    const titleHtml = inner.replace(/<a\s+class="heading-anchor"[^>]*>[\s\S]*?<\/a>/gi, "");
-    if (id) entries.push({ level: Number(level), id, title: decodeHtmlEntities(htmlToPlainText(titleHtml)) });
-    return _match;
-  });
+  html.replace(
+    /<h([2-4])([^>]*)>([\s\S]*?)<\/h\1>/gi,
+    (_match, level, attributes = "", inner) => {
+      const id = attributes.match(/\bid="([^"]+)"/i)?.[1];
+      const titleHtml = inner.replace(
+        /<a\s+class="heading-anchor"[^>]*>[\s\S]*?<\/a>/gi,
+        "",
+      );
+      if (id)
+        entries.push({
+          level: Number(level),
+          id,
+          title: decodeHtmlEntities(htmlToPlainText(titleHtml)),
+        });
+      return _match;
+    },
+  );
   if (entries.length === 0) return "";
   const tree = buildTocTree(entries);
   return `<details class="table-of-contents" open><summary>本文目录</summary><nav aria-label="本文目录">${renderTocTree(tree)}</nav></details>`;
@@ -629,14 +697,17 @@ function addImageLoadingAttributes(html: string): string {
       ? match
       : `<img ${additions.join(" ")}${attributes}>`;
   });
-
 }
 
 function generateNoteId(prefix: string, index: number): string {
   return `${prefix}-${index}`;
 }
 
-async function renderNoteContent(content: string, filePath: string, tabIdPrefix: string): Promise<string> {
+async function renderNoteContent(
+  content: string,
+  filePath: string,
+  tabIdPrefix: string,
+): Promise<string> {
   const processors = await getProcessors();
   let processed = content;
   for (const processor of processors) {
@@ -645,30 +716,35 @@ async function renderNoteContent(content: string, filePath: string, tabIdPrefix:
       const result = processor.process(processed);
       processed = result instanceof Promise ? await result : result;
     } catch (err) {
-        throw AppError.fromError(err, ErrorCode.RENDER_ERROR, {
-          processor: processor.name,
-          stage: "note-pre-process",
-          path: filePath,
-        });
+      throw AppError.fromError(err, ErrorCode.RENDER_ERROR, {
+        processor: processor.name,
+        stage: "note-pre-process",
+        path: filePath,
+      });
     }
   }
 
-  let rendered = getMarkdownIt().render(normalizeMathWhitespace(processed), { tabIdPrefix });
+  let rendered = getMarkdownIt().render(normalizeMathWhitespace(processed), {
+    tabIdPrefix,
+  });
   for (const processor of processors) {
     if (!processor.postProcess) continue;
     try {
       const result = processor.postProcess(rendered);
       rendered = result instanceof Promise ? await result : result;
     } catch (err) {
-        throw AppError.fromError(err, ErrorCode.RENDER_ERROR, {
-          processor: processor.name,
-          stage: "note-post-process",
-          path: filePath,
-        });
+      throw AppError.fromError(err, ErrorCode.RENDER_ERROR, {
+        processor: processor.name,
+        stage: "note-post-process",
+        path: filePath,
+      });
     }
   }
   rendered = addImageLoadingAttributes(sanitizeHtml(rendered));
-  return rendered.trim().replace(/^<p>(.*)<\/p>$/s, "$1").trim();
+  return rendered
+    .trim()
+    .replace(/^<p>(.*)<\/p>$/s, "$1")
+    .trim();
 }
 
 interface CollectedNote {
@@ -679,7 +755,11 @@ interface CollectedNote {
   renderedContent: string;
 }
 
-async function renderNotes(html: string, notes: Note[], filePath: string): Promise<string> {
+async function renderNotes(
+  html: string,
+  notes: Note[],
+  filePath: string,
+): Promise<string> {
   const collected: CollectedNote[] = [];
   let builtinIndex = 0;
 
@@ -701,13 +781,19 @@ async function renderNotes(html: string, notes: Note[], filePath: string): Promi
     }
 
     html = html.replace(note.placeholder, noteHtml);
-    collected.push({ id: `sn-list-${builtinIndex}`, refId: markerId, type: note.type, content: note.content, renderedContent });
+    collected.push({
+      id: `sn-list-${builtinIndex}`,
+      refId: markerId,
+      type: note.type,
+      content: note.content,
+      renderedContent,
+    });
     builtinIndex++;
   }
 
   if (collected.length > 0) {
-    const hasSidenotes = collected.some(n => n.type === "sidenote");
-    const hasMarginnotes = collected.some(n => n.type === "marginnote");
+    const hasSidenotes = collected.some((n) => n.type === "sidenote");
+    const hasMarginnotes = collected.some((n) => n.type === "marginnote");
     const mixed = hasSidenotes && hasMarginnotes;
 
     let listHtml = `<footer class="notes-list"><h3>Note</h3>`;
@@ -715,11 +801,14 @@ async function renderNotes(html: string, notes: Note[], filePath: string): Promi
     if (mixed) {
       listHtml += `<ol class="mixed-notes-list">`;
       for (const note of collected) {
-        const cls = note.type === "marginnote" ? ` class="marginnote-item"` : ` class="sidenote-item"`;
-         listHtml += `<li${cls} id="${note.id}">${note.renderedContent} <a href="#${note.refId}" aria-label="返回第 ${collected.indexOf(note) + 1} 条旁注引用">↩</a></li>`;
+        const cls =
+          note.type === "marginnote"
+            ? ` class="marginnote-item"`
+            : ` class="sidenote-item"`;
+        listHtml += `<li${cls} id="${note.id}">${note.renderedContent} <a href="#${note.refId}" aria-label="返回第 ${collected.indexOf(note) + 1} 条旁注引用">↩</a></li>`;
       }
       listHtml += `</ol>`;
-      } else if (hasSidenotes) {
+    } else if (hasSidenotes) {
       listHtml += `<ol>`;
       for (const note of collected) {
         listHtml += `<li id="${note.id}">${note.renderedContent} <a href="#${note.refId}" aria-label="返回第 ${collected.indexOf(note) + 1} 条旁注引用">↩</a></li>`;
@@ -746,7 +835,11 @@ async function renderNotes(html: string, notes: Note[], filePath: string): Promi
   return html;
 }
 
-async function renderPluginNotes(html: string, notes: Note[], filePath: string): Promise<string> {
+async function renderPluginNotes(
+  html: string,
+  notes: Note[],
+  filePath: string,
+): Promise<string> {
   if (notes.length === 0) return html;
 
   const processors = await getNoteProcessorsList();
@@ -777,7 +870,11 @@ async function renderPluginNotes(html: string, notes: Note[], filePath: string):
     }
 
     if (!rendered) {
-      const renderedContent = await renderNoteContent(note.content, filePath, id);
+      const renderedContent = await renderNoteContent(
+        note.content,
+        filePath,
+        id,
+      );
       const noteHtml = `<label for="${id}" aria-controls="${id}-content" aria-label="展开插件旁注" class="margin-toggle">&#8853;</label><input type="checkbox" id="${id}" aria-controls="${id}-content" aria-label="展开插件旁注" class="margin-toggle"/><span id="${id}-content" role="note" class="marginnote">${renderedContent}</span>`;
       html = html.replace(note.placeholder, noteHtml);
     }
@@ -787,7 +884,7 @@ async function renderPluginNotes(html: string, notes: Note[], filePath: string):
 }
 
 function decodeHtmlEntities(value: string): string {
-  return value.replace(/&(?:amp|lt|gt|quot|apos|#39|#x27);/gi, entity => {
+  return value.replace(/&(?:amp|lt|gt|quot|apos|#39|#x27);/gi, (entity) => {
     const normalized = entity.toLowerCase();
     if (normalized === "&amp;") return "&";
     if (normalized === "&lt;") return "<";
@@ -797,7 +894,10 @@ function decodeHtmlEntities(value: string): string {
   });
 }
 
-function normalizeFrontMatter(data: Record<string, unknown>, filePath: string): FrontMatter {
+function normalizeFrontMatter(
+  data: Record<string, unknown>,
+  filePath: string,
+): FrontMatter {
   const normalized: Record<string, unknown> = { ...data };
 
   for (const key of ["title", "excerpt", "summary", "description"]) {
@@ -805,7 +905,11 @@ function normalizeFrontMatter(data: Record<string, unknown>, filePath: string): 
     if (value === null || value === undefined) {
       delete normalized[key];
     } else if (typeof value !== "string") {
-      throw new AppError(`Front matter field '${key}' must be a string`, ErrorCode.PARSE_ERROR, { path: filePath, field: key });
+      throw new AppError(
+        `Front matter field '${key}' must be a string`,
+        ErrorCode.PARSE_ERROR,
+        { path: filePath, field: key },
+      );
     }
   }
 
@@ -818,19 +922,37 @@ function normalizeFrontMatter(data: Record<string, unknown>, filePath: string): 
 
     if (value instanceof Date) {
       if (Number.isNaN(value.getTime())) {
-        throw new AppError(`Front matter field '${key}' is not a valid date`, ErrorCode.PARSE_ERROR, { path: filePath, field: key });
+        throw new AppError(
+          `Front matter field '${key}' is not a valid date`,
+          ErrorCode.PARSE_ERROR,
+          { path: filePath, field: key },
+        );
       }
       normalized[key] = value.toISOString().slice(0, 10);
-    } else if (typeof value !== "string" || Number.isNaN(new Date(value).getTime())) {
-      throw new AppError(`Front matter field '${key}' is not a valid date`, ErrorCode.PARSE_ERROR, { path: filePath, field: key });
+    } else if (
+      typeof value !== "string" ||
+      Number.isNaN(new Date(value).getTime())
+    ) {
+      throw new AppError(
+        `Front matter field '${key}' is not a valid date`,
+        ErrorCode.PARSE_ERROR,
+        { path: filePath, field: key },
+      );
     }
   }
 
   const tags = normalized.tags;
   if (tags === null || tags === undefined || tags === "") {
     delete normalized.tags;
-  } else if (!Array.isArray(tags) || tags.some(tag => typeof tag !== "string")) {
-    throw new AppError("Front matter field 'tags' must be an array of strings", ErrorCode.PARSE_ERROR, { path: filePath, field: "tags" });
+  } else if (
+    !Array.isArray(tags) ||
+    tags.some((tag) => typeof tag !== "string")
+  ) {
+    throw new AppError(
+      "Front matter field 'tags' must be an array of strings",
+      ErrorCode.PARSE_ERROR,
+      { path: filePath, field: "tags" },
+    );
   } else {
     // Preserve spelling and duplicates so collection taxonomy validation can
     // reject invalid labels instead of silently changing their classification.
@@ -841,7 +963,11 @@ function normalizeFrontMatter(data: Record<string, unknown>, filePath: string): 
   if (comment === null || comment === undefined) {
     delete normalized.comment;
   } else if (typeof comment !== "boolean") {
-    throw new AppError("Front matter field 'comment' must be a boolean", ErrorCode.PARSE_ERROR, { path: filePath, field: "comment" });
+    throw new AppError(
+      "Front matter field 'comment' must be a boolean",
+      ErrorCode.PARSE_ERROR,
+      { path: filePath, field: "comment" },
+    );
   }
 
   return normalized as FrontMatter;
@@ -851,18 +977,20 @@ function addLinkOptimization(html: string): string {
   if (config.cdn) {
     html = html.replace(
       /(<img\s+[^>]*src=")(\/static\/|\/images\/|\/img\/|\/assets\/)([^"]+")/gi,
-      `$1${config.cdn}$2$3`
+      `$1${config.cdn}$2$3`,
     );
     html = html.replace(
       /(<a\s+[^>]*href=")(\/static\/|\/images\/|\/img\/|\/assets\/)([^"]+")/gi,
-      `$1${config.cdn}$2$3`
+      `$1${config.cdn}$2$3`,
     );
   }
 
   return html;
 }
 
-export async function renderMarkdown(filePath: string): Promise<RenderedContent> {
+export async function renderMarkdown(
+  filePath: string,
+): Promise<RenderedContent> {
   const cached = await getCachedRender(filePath);
   if (cached) {
     return cached;
@@ -873,7 +1001,9 @@ export async function renderMarkdown(filePath: string): Promise<RenderedContent>
     const file = Bun.file(filePath);
     content = await file.text();
   } catch (err) {
-    throw AppError.fromError(err, ErrorCode.FILE_READ_ERROR, { path: filePath });
+    throw AppError.fromError(err, ErrorCode.FILE_READ_ERROR, {
+      path: filePath,
+    });
   }
 
   const { data, content: markdown } = matter(content);
@@ -896,13 +1026,17 @@ export async function renderMarkdown(filePath: string): Promise<RenderedContent>
     }
   }
 
-  const { processed: markdownWithNotes, notes: builtinNotes } = processNoteSyntax(processedMarkdown);
-  const { processed: markdownWithAllNotes, notes: pluginNotes } = await applyPluginNoteProcessors(markdownWithNotes);
+  const { processed: markdownWithNotes, notes: builtinNotes } =
+    processNoteSyntax(processedMarkdown);
+  const { processed: markdownWithAllNotes, notes: pluginNotes } =
+    await applyPluginNoteProcessors(markdownWithNotes);
   const allNotes = [...builtinNotes, ...pluginNotes];
 
   let html: string;
   try {
-    html = getMarkdownIt().render(normalizeMathWhitespace(markdownWithAllNotes));
+    html = getMarkdownIt().render(
+      normalizeMathWhitespace(markdownWithAllNotes),
+    );
   } catch (err) {
     throw AppError.fromError(err, ErrorCode.RENDER_ERROR, {
       stage: "markdown-it",

@@ -8,10 +8,21 @@ import type { DevProxyConfig, DevProxyRule } from "./dev-proxy.js";
 // Points are forwarded with config.stripPrefix (default "/api") removed.
 
 const API_GET_RANGE_HEADERS = ["range"];
-const API_GET_RESPONSE_HEADERS = ["content-type", "retry-after", "content-range", "accept-ranges"];
-const API_GET_ERROR = { status: 502, body: { error: "Upstream API unavailable" } };
+const API_GET_RESPONSE_HEADERS = [
+  "content-type",
+  "retry-after",
+  "content-range",
+  "accept-ranges",
+];
+const API_GET_ERROR = {
+  status: 502,
+  body: { error: "Upstream API unavailable" },
+};
 
-function apiGetRule(path: string, match: "exact" | "prefix" = "exact"): DevProxyRule {
+function apiGetRule(
+  path: string,
+  match: "exact" | "prefix" = "exact",
+): DevProxyRule {
   return {
     methods: ["GET"],
     match,
@@ -42,7 +53,7 @@ const devProxyConfig: DevProxyConfig = {
       "/api/smokeping/summary",
       "/api/smokeping/history",
       "/api/dev/projects.json",
-    ].map(path => apiGetRule(path)),
+    ].map((path) => apiGetRule(path)),
     apiGetRule("/api/memos/attachments/", "prefix"),
     {
       ...apiGetRule("/api/beszel/events"),

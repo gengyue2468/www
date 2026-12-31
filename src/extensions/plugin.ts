@@ -1,6 +1,10 @@
 import type { AssetManifest, RenderedContent } from "../types.js";
+import type MarkdownIt from "markdown-it";
 import { AppError, ErrorCode } from "../utils/errors.js";
 import { escapeHtmlAttr } from "../utils/seo.js";
+
+export type MarkdownToken = ReturnType<MarkdownIt["parse"]>[number];
+export type MarkdownEnv = Record<string, unknown>;
 
 export interface MarkdownProcessor {
   name: string;
@@ -20,11 +24,20 @@ export interface NoteProcessor {
 export interface BuildHooks {
   beforeBuild?: () => Promise<void> | void;
   afterBuild?: () => Promise<void> | void;
-  beforeRenderPage?: (route: string, content: RenderedContent) => Promise<RenderedContent> | RenderedContent;
+  beforeRenderPage?: (
+    route: string,
+    content: RenderedContent,
+  ) => Promise<RenderedContent> | RenderedContent;
   afterRenderPage?: (route: string, html: string) => Promise<string> | string;
   /** Transform the raw Markdown copy emitted for LLMs. */
-  beforeEmitPageMarkdown?: (route: string, markdown: string) => Promise<string> | string;
-  beforeRenderPost?: (slug: string, content: RenderedContent) => Promise<RenderedContent> | RenderedContent;
+  beforeEmitPageMarkdown?: (
+    route: string,
+    markdown: string,
+  ) => Promise<string> | string;
+  beforeRenderPost?: (
+    slug: string,
+    content: RenderedContent,
+  ) => Promise<RenderedContent> | RenderedContent;
   afterRenderPost?: (slug: string, html: string) => Promise<string> | string;
 }
 
@@ -44,7 +57,10 @@ export interface ClientScriptDefinition {
   /** JavaScript source file, relative to the components directory. */
   sourcePath?: string;
   /** Inject build-time configuration before hashing and emitting the script. */
-  transform?: (source: string, assets: AssetManifest) => string | Promise<string>;
+  transform?: (
+    source: string,
+    assets: AssetManifest,
+  ) => string | Promise<string>;
   /** Static HTML template constants to optimize before JS minification. */
   htmlTemplateConstants?: readonly string[];
   /** Additional runtime dependencies to preload when the script is used on a page. */
@@ -59,7 +75,12 @@ export interface WebComponentDefinition {
 export interface ContainerConfig {
   type: string;
   validate?: (params: string) => RegExpMatchArray | null;
-  render: (tokens: any[], idx: number, options: any, env: any) => string;
+  render: (
+    tokens: MarkdownToken[],
+    idx: number,
+    options: unknown,
+    env: MarkdownEnv,
+  ) => string;
 }
 
 export interface Plugin {
@@ -79,7 +100,10 @@ const builtInProcessors: MarkdownProcessor[] = [
   {
     name: "fold",
     process: (markdown: string) =>
-      markdown.replace(/\[fold:([^\]]+)\]([\s\S]*?)\[\/fold\]/g, "::: fold $1\n$2\n:::"),
+      markdown.replace(
+        /\[fold:([^\]]+)\]([\s\S]*?)\[\/fold\]/g,
+        "::: fold $1\n$2\n:::",
+      ),
   },
 ];
 
@@ -88,27 +112,43 @@ export function registerPlugin(plugin: Plugin): void {
     processor.pattern.lastIndex = 0;
     if (processor.pattern.test("")) {
       processor.pattern.lastIndex = 0;
-      throw new AppError(`Note processor '${processor.name}' must not match an empty string`, ErrorCode.PLUGIN_ERROR, {
-        processor: processor.name,
-      });
+      throw new AppError(
+        `Note processor '${processor.name}' must not match an empty string`,
+        ErrorCode.PLUGIN_ERROR,
+        {
+          processor: processor.name,
+        },
+      );
     }
     processor.pattern.lastIndex = 0;
   }
   const scriptKeys = new Set<string>();
   for (const script of plugin.clientScripts || []) {
-    if (!/^[a-z][a-z0-9-]*$/.test(script.key) || scriptKeys.has(script.key) || plugins.some(existing =>
-      existing.clientScripts?.some(({ key }) => key === script.key)
-    )) {
-      throw new AppError(`Invalid or duplicate client script key '${script.key}'`, ErrorCode.PLUGIN_ERROR, {
-        plugin: plugin.name,
-        key: script.key,
-      });
+    if (
+      !/^[a-z][a-z0-9-]*$/.test(script.key) ||
+      scriptKeys.has(script.key) ||
+      plugins.some((existing) =>
+        existing.clientScripts?.some(({ key }) => key === script.key),
+      )
+    ) {
+      throw new AppError(
+        `Invalid or duplicate client script key '${script.key}'`,
+        ErrorCode.PLUGIN_ERROR,
+        {
+          plugin: plugin.name,
+          key: script.key,
+        },
+      );
     }
     if (!!script.source === !!script.sourcePath) {
-      throw new AppError(`Client script '${script.key}' needs exactly one source or sourcePath`, ErrorCode.PLUGIN_ERROR, {
-        plugin: plugin.name,
-        key: script.key,
-      });
+      throw new AppError(
+        `Client script '${script.key}' needs exactly one source or sourcePath`,
+        ErrorCode.PLUGIN_ERROR,
+        {
+          plugin: plugin.name,
+          key: script.key,
+        },
+      );
     }
     scriptKeys.add(script.key);
   }
@@ -116,31 +156,56 @@ export function registerPlugin(plugin: Plugin): void {
   const componentTags = new Set<string>();
   for (const component of plugin.webComponents || []) {
     if (!/^[a-z][.\d_a-z-]*-[.\d_a-z-]*$/.test(component.tagName)) {
-      throw new AppError(`Invalid custom element name '${component.tagName}'`, ErrorCode.PLUGIN_ERROR, {
-        plugin: plugin.name,
-        tagName: component.tagName,
-      });
+      throw new AppError(
+        `Invalid custom element name '${component.tagName}'`,
+        ErrorCode.PLUGIN_ERROR,
+        {
+          plugin: plugin.name,
+          tagName: component.tagName,
+        },
+      );
     }
-    if (plugins.some(existing => existing.webComponents?.some(({ tagName }) => tagName === component.tagName))) {
-      throw new AppError(`Custom element '${component.tagName}' is already registered`, ErrorCode.PLUGIN_ERROR, {
-        plugin: plugin.name,
-        tagName: component.tagName,
-      });
+    if (
+      plugins.some((existing) =>
+        existing.webComponents?.some(
+          ({ tagName }) => tagName === component.tagName,
+        ),
+      )
+    ) {
+      throw new AppError(
+        `Custom element '${component.tagName}' is already registered`,
+        ErrorCode.PLUGIN_ERROR,
+        {
+          plugin: plugin.name,
+          tagName: component.tagName,
+        },
+      );
     }
     if (componentTags.has(component.tagName)) {
-      throw new AppError(`Custom element '${component.tagName}' is duplicated`, ErrorCode.PLUGIN_ERROR, {
-        plugin: plugin.name,
-        tagName: component.tagName,
-      });
+      throw new AppError(
+        `Custom element '${component.tagName}' is duplicated`,
+        ErrorCode.PLUGIN_ERROR,
+        {
+          plugin: plugin.name,
+          tagName: component.tagName,
+        },
+      );
     }
-    if (!scriptKeys.has(component.scriptKey) && !plugins.some(existing =>
-      existing.clientScripts?.some(({ key }) => key === component.scriptKey)
-    )) {
-      throw new AppError(`Custom element '${component.tagName}' references missing script '${component.scriptKey}'`, ErrorCode.PLUGIN_ERROR, {
-        plugin: plugin.name,
-        tagName: component.tagName,
-        scriptKey: component.scriptKey,
-      });
+    if (
+      !scriptKeys.has(component.scriptKey) &&
+      !plugins.some((existing) =>
+        existing.clientScripts?.some(({ key }) => key === component.scriptKey),
+      )
+    ) {
+      throw new AppError(
+        `Custom element '${component.tagName}' references missing script '${component.scriptKey}'`,
+        ErrorCode.PLUGIN_ERROR,
+        {
+          plugin: plugin.name,
+          tagName: component.tagName,
+          scriptKey: component.scriptKey,
+        },
+      );
     }
     componentTags.add(component.tagName);
   }
@@ -154,19 +219,22 @@ export function getPluginVersion(): number {
 }
 
 export function getMarkdownProcessors(): MarkdownProcessor[] {
-  return [...builtInProcessors, ...plugins.flatMap(p => p.markdownProcessors || [])];
+  return [
+    ...builtInProcessors,
+    ...plugins.flatMap((p) => p.markdownProcessors || []),
+  ];
 }
 
 export function getNoteProcessors(): NoteProcessor[] {
-  return plugins.flatMap(p => p.noteProcessors || []);
+  return plugins.flatMap((p) => p.noteProcessors || []);
 }
 
 export function getContainers(): ContainerConfig[] {
-  return plugins.flatMap(p => p.containers || []);
+  return plugins.flatMap((p) => p.containers || []);
 }
 
 export function getClientScriptDefinitions(): ClientScriptDefinition[] {
-  return plugins.flatMap(plugin => plugin.clientScripts || []);
+  return plugins.flatMap((plugin) => plugin.clientScripts || []);
 }
 
 function renderPreloadLink(resource: PreloadResource): string {
@@ -185,11 +253,16 @@ function renderPreloadLink(resource: PreloadResource): string {
   return `<link ${attributes.join(" ")} />`;
 }
 
-export function injectWebComponentScripts(html: string, assets: AssetManifest): string {
-  const components = plugins.flatMap(plugin => plugin.webComponents || []);
+export function injectWebComponentScripts(
+  html: string,
+  assets: AssetManifest,
+): string {
+  const components = plugins.flatMap((plugin) => plugin.webComponents || []);
   if (components.length === 0) return html;
 
-  const byTag = new Map(components.map(component => [component.tagName.toLowerCase(), component]));
+  const byTag = new Map(
+    components.map((component) => [component.tagName.toLowerCase(), component]),
+  );
   const visibleTags = new Set<string>();
   const templateTags = new Set<string>();
   let templateDepth = 0;
@@ -222,23 +295,38 @@ export function injectWebComponentScripts(html: string, assets: AssetManifest): 
     if (scriptKeys.has(scriptKey)) continue;
     const src = assets.scripts[scriptKey];
     if (!src) {
-      throw new AppError(`Missing emitted client script '${scriptKey}'`, ErrorCode.BUILD_ERROR, { key: scriptKey });
+      throw new AppError(
+        `Missing emitted client script '${scriptKey}'`,
+        ErrorCode.BUILD_ERROR,
+        { key: scriptKey },
+      );
     }
     lazyScripts.set(tag, src);
   }
 
   if (scriptKeys.size === 0 && lazyScripts.size === 0) return html;
 
-  const definitions = new Map(getClientScriptDefinitions().map(definition => [definition.key, definition]));
+  const definitions = new Map(
+    getClientScriptDefinitions().map((definition) => [
+      definition.key,
+      definition,
+    ]),
+  );
   const scripts: string[] = [];
   const preloads = new Map<string, PreloadResource>();
 
   for (const key of scriptKeys) {
     const src = assets.scripts[key];
     if (!src) {
-      throw new AppError(`Missing emitted client script '${key}'`, ErrorCode.BUILD_ERROR, { key });
+      throw new AppError(
+        `Missing emitted client script '${key}'`,
+        ErrorCode.BUILD_ERROR,
+        { key },
+      );
     }
-    scripts.push(`<script type="module" src="${escapeHtmlAttr(src)}"></script>`);
+    scripts.push(
+      `<script type="module" src="${escapeHtmlAttr(src)}"></script>`,
+    );
 
     const preloadCandidates: PreloadResource[] = [
       { href: src, rel: "modulepreload" },
@@ -251,7 +339,9 @@ export function injectWebComponentScripts(html: string, assets: AssetManifest): 
     }
   }
 
-  const preloadMarkup = [...preloads.values()].map(renderPreloadLink).join("\n    ");
+  const preloadMarkup = [...preloads.values()]
+    .map(renderPreloadLink)
+    .join("\n    ");
   const headClose = html.search(/<\/head>/i);
   const withPreloads = !preloadMarkup
     ? html
@@ -262,8 +352,13 @@ export function injectWebComponentScripts(html: string, assets: AssetManifest): 
   if (lazyScripts.size > 0) {
     // <tabbed-view> reads this map after cloning a <template> to load only the
     // component scripts needed by that panel.
-    const mapJson = JSON.stringify(Object.fromEntries(lazyScripts)).replace(/</g, "\\u003c");
-    scripts.unshift(`<script type="application/json" id="lazy-component-scripts">${mapJson}</script>`);
+    const mapJson = JSON.stringify(Object.fromEntries(lazyScripts)).replace(
+      /</g,
+      "\\u003c",
+    );
+    scripts.unshift(
+      `<script type="application/json" id="lazy-component-scripts">${mapJson}</script>`,
+    );
   }
 
   const injected = scripts.join("\n");
@@ -276,7 +371,7 @@ type HookFn<A, R> = (arg: A) => R | Promise<R>;
 
 async function invokeSequential<T>(
   fns: Array<HookFn<T, T>>,
-  initial: T
+  initial: T,
 ): Promise<T> {
   let result = initial;
   for (const fn of fns) {
@@ -286,13 +381,13 @@ async function invokeSequential<T>(
 }
 
 export function getComposedHooks(): BuildHooks {
-  const allHooks = plugins
-    .filter(p => p.hooks)
-    .map(p => p.hooks!);
+  const allHooks = plugins.filter((p) => p.hooks).map((p) => p.hooks!);
 
   if (allHooks.length === 0) return {};
 
-  const runAll = async (hookName: "beforeBuild" | "afterBuild"): Promise<void> => {
+  const runAll = async (
+    hookName: "beforeBuild" | "afterBuild",
+  ): Promise<void> => {
     for (const hooks of allHooks) {
       const hook = hooks[hookName];
       if (hook) {
@@ -307,36 +402,36 @@ export function getComposedHooks(): BuildHooks {
 
     beforeRenderPage: async (route, content) => {
       const fns = allHooks
-        .filter(h => h.beforeRenderPage)
-        .map(h => (c: RenderedContent) => h.beforeRenderPage!(route, c));
+        .filter((h) => h.beforeRenderPage)
+        .map((h) => (c: RenderedContent) => h.beforeRenderPage!(route, c));
       return invokeSequential(fns, content);
     },
 
     afterRenderPage: async (route, html) => {
       const fns = allHooks
-        .filter(h => h.afterRenderPage)
-        .map(h => (s: string) => h.afterRenderPage!(route, s));
+        .filter((h) => h.afterRenderPage)
+        .map((h) => (s: string) => h.afterRenderPage!(route, s));
       return invokeSequential(fns, html);
     },
 
     beforeEmitPageMarkdown: async (route, markdown) => {
       const fns = allHooks
-        .filter(h => h.beforeEmitPageMarkdown)
-        .map(h => (s: string) => h.beforeEmitPageMarkdown!(route, s));
+        .filter((h) => h.beforeEmitPageMarkdown)
+        .map((h) => (s: string) => h.beforeEmitPageMarkdown!(route, s));
       return invokeSequential(fns, markdown);
     },
 
     beforeRenderPost: async (slug, content) => {
       const fns = allHooks
-        .filter(h => h.beforeRenderPost)
-        .map(h => (c: RenderedContent) => h.beforeRenderPost!(slug, c));
+        .filter((h) => h.beforeRenderPost)
+        .map((h) => (c: RenderedContent) => h.beforeRenderPost!(slug, c));
       return invokeSequential(fns, content);
     },
 
     afterRenderPost: async (slug, html) => {
       const fns = allHooks
-        .filter(h => h.afterRenderPost)
-        .map(h => (s: string) => h.afterRenderPost!(slug, s));
+        .filter((h) => h.afterRenderPost)
+        .map((h) => (s: string) => h.afterRenderPost!(slug, s));
       return invokeSequential(fns, html);
     },
   };

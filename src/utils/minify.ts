@@ -24,7 +24,12 @@ function cacheGet(cache: Map<string, string>, key: string): string | undefined {
   return cache.get(key);
 }
 
-function cacheSet(cache: Map<string, string>, key: string, value: string, limit: number): void {
+function cacheSet(
+  cache: Map<string, string>,
+  key: string,
+  value: string,
+  limit: number,
+): void {
   cache.set(key, value);
   if (cache.size > limit) {
     const oldest = cache.keys().next().value;
@@ -33,7 +38,11 @@ function cacheSet(cache: Map<string, string>, key: string, value: string, limit:
 }
 
 /** Parse CSS instead of removing whitespace inside strings, URLs or calc(). */
-export function minifyCss(source: string, filename = "site.css", inline = false): string {
+export function minifyCss(
+  source: string,
+  filename = "site.css",
+  inline = false,
+): string {
   const cacheable = source.length <= CSS_CACHE_MAX_SOURCE;
   const key = `${inline ? "i" : "s"}\0${source}`;
   if (cacheable) {
@@ -41,22 +50,42 @@ export function minifyCss(source: string, filename = "site.css", inline = false)
     if (cached !== undefined) return cached;
   }
   try {
-    const options = { filename, code: Buffer.from(source), minify: true, targets: CSS_TARGETS, errorRecovery: false };
-    const result = inline ? transformStyleAttribute(options) : transform(options);
+    const options = {
+      filename,
+      code: Buffer.from(source),
+      minify: true,
+      targets: CSS_TARGETS,
+      errorRecovery: false,
+    };
+    const result = inline
+      ? transformStyleAttribute(options)
+      : transform(options);
     const output = Buffer.from(result.code).toString();
     if (cacheable) cacheSet(cssCache, key, output, CSS_CACHE_LIMIT);
     return output;
   } catch (err) {
-    throw AppError.fromError(err, ErrorCode.BUILD_ERROR, { phase: "css-minify", filename });
+    throw AppError.fromError(err, ErrorCode.BUILD_ERROR, {
+      phase: "css-minify",
+      filename,
+    });
   }
 }
 
 /** Property mangling is opt-in and limited to audited internal names. */
-export function minifyJavaScript(source: string, options: { module?: boolean; inline?: boolean; internalProperties?: readonly string[] } = {}): string {
+export function minifyJavaScript(
+  source: string,
+  options: {
+    module?: boolean;
+    inline?: boolean;
+    internalProperties?: readonly string[];
+  } = {},
+): string {
   try {
     const isModule = options.module ?? true;
     const propertyPattern = options.internalProperties?.length
-      ? new RegExp(`^(?:${options.internalProperties.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`)
+      ? new RegExp(
+          `^(?:${options.internalProperties.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`,
+        )
       : null;
     const result = minify_sync(source, {
       ecma: 2022,
@@ -71,19 +100,31 @@ export function minifyJavaScript(source: string, options: { module?: boolean; in
       },
       mangle: {
         toplevel: isModule,
-        properties: propertyPattern ? { regex: propertyPattern, builtins: false, keep_quoted: true } : false,
+        properties: propertyPattern
+          ? { regex: propertyPattern, builtins: false, keep_quoted: true }
+          : false,
       },
       parse: { bare_returns: options.inline === true },
       format: { comments: "some", inline_script: true },
     });
-    if (result.code === undefined) throw new Error("JavaScript minifier returned no code");
+    if (result.code === undefined)
+      throw new Error("JavaScript minifier returned no code");
     return result.code;
   } catch (err) {
-    throw AppError.fromError(err, ErrorCode.BUILD_ERROR, { phase: "js-minify" });
+    throw AppError.fromError(err, ErrorCode.BUILD_ERROR, {
+      phase: "js-minify",
+    });
   }
 }
 
-function minifyJavaScriptCached(source: string, options: { module?: boolean; inline?: boolean; internalProperties?: readonly string[] } = {}): string {
+function minifyJavaScriptCached(
+  source: string,
+  options: {
+    module?: boolean;
+    inline?: boolean;
+    internalProperties?: readonly string[];
+  } = {},
+): string {
   const isModule = options.module ?? true;
   const inline = options.inline === true;
   const cacheable = source.length <= JS_CACHE_MAX_SOURCE;
@@ -97,51 +138,65 @@ function minifyJavaScriptCached(source: string, options: { module?: boolean; inl
   return output;
 }
 
-function prepareHtml(html: string, filename: string): { html: string; spaceGuard: string } {
+function prepareHtml(
+  html: string,
+  filename: string,
+): { html: string; spaceGuard: string } {
   let spaceGuard = "OPENCODE_WHITESPACE_GUARD";
   while (html.includes(spaceGuard)) spaceGuard += "_";
   let content = "";
-  const prepared = new HTMLRewriter().on(
-    'script[type="application/ld+json"], script[type="application/json"], script[type="speculationrules"]',
-    {
+  const prepared = new HTMLRewriter()
+    .on(
+      'script[type="application/ld+json"], script[type="application/json"], script[type="speculationrules"]',
+      {
+        element(element) {
+          content = "";
+          element.onEndTag((end) => {
+            if (!content.trim()) return;
+            // JSON strings retain their spaces. Escape '<' to prevent a value
+            // containing '</script>' from ending the HTML raw-text element.
+            const compact = JSON.stringify(JSON.parse(content)).replaceAll(
+              "<",
+              "\\u003c",
+            );
+            end.before(compact, { html: true });
+          });
+        },
+        text(chunk) {
+          content += chunk.text;
+          chunk.remove();
+        },
+      },
+    )
+    .on("code [style], math [style]", {
       element(element) {
-        content = "";
-        element.onEndTag(end => {
-          if (!content.trim()) return;
-          // JSON strings retain their spaces. Escape '<' to prevent a value
-          // containing '</script>' from ending the HTML raw-text element.
-          const compact = JSON.stringify(JSON.parse(content)).replaceAll("<", "\\u003c");
-          end.before(compact, { html: true });
-        });
+        // These fragments retain exact text/markup during HTML minification,
+        // but their generated ANSI/KaTeX CSS can still be safely optimized.
+        const style = element.getAttribute("style");
+        if (style)
+          element.setAttribute("style", minifyCss(style, filename, true));
       },
-      text(chunk) {
-        content += chunk.text;
-        chunk.remove();
+    })
+    .on("*", {
+      element(element) {
+        if (!element.tagName.includes("-")) return;
+        // HTMLMinifier treats unknown tags as blocks, but custom elements can
+        // be inline. Temporary text guards protect their existing boundary
+        // spaces, letting us aggressively remove ordinary layout whitespace.
+        element.before(spaceGuard);
+        element.prepend(spaceGuard);
+        element.append(spaceGuard);
+        element.after(spaceGuard);
       },
-    },
-  ).on("code [style], math [style]", {
-    element(element) {
-      // These fragments retain exact text/markup during HTML minification,
-      // but their generated ANSI/KaTeX CSS can still be safely optimized.
-      const style = element.getAttribute("style");
-      if (style) element.setAttribute("style", minifyCss(style, filename, true));
-    },
-  }).on("*", {
-    element(element) {
-      if (!element.tagName.includes("-")) return;
-      // HTMLMinifier treats unknown tags as blocks, but custom elements can
-      // be inline. Temporary text guards protect their existing boundary
-      // spaces, letting us aggressively remove ordinary layout whitespace.
-      element.before(spaceGuard);
-      element.prepend(spaceGuard);
-      element.append(spaceGuard);
-      element.after(spaceGuard);
-    },
-  }).transform(html);
+    })
+    .transform(html);
   return { html: prepared, spaceGuard };
 }
 
-export async function minifyHtml(source: string, filename = "page.html"): Promise<string> {
+export async function minifyHtml(
+  source: string,
+  filename = "page.html",
+): Promise<string> {
   try {
     const prepared = prepareHtml(source, filename);
     const result = await minifyHtmlSource(prepared.html, {
@@ -167,14 +222,24 @@ export async function minifyHtml(source: string, filename = "page.html"): Promis
       includeAutoGeneratedTags: false,
       // pre/textarea are protected by the parser; preserve inline code and
       // MathML as well, including textContent used by copying/accessibility.
-      ignoreCustomFragments: [/<code(?=[\s>])[\s\S]*?<\/code>/, /<math(?=[\s>])[\s\S]*?<\/math>/],
-      minifyCSS: async (text: string, type?: string) => type === "media" ? text.trim() : minifyCss(text, filename, type === "inline"),
+      ignoreCustomFragments: [
+        /<code(?=[\s>])[\s\S]*?<\/code>/,
+        /<math(?=[\s>])[\s\S]*?<\/math>/,
+      ],
+      minifyCSS: async (text: string, type?: string) =>
+        type === "media"
+          ? text.trim()
+          : minifyCss(text, filename, type === "inline"),
       // Classic scripts must not lose globals that subsequent scripts use.
-      minifyJS: async (text: string, inline?: boolean) => minifyJavaScriptCached(text, { module: false, inline }),
+      minifyJS: async (text: string, inline?: boolean) =>
+        minifyJavaScriptCached(text, { module: false, inline }),
     });
     return result.replaceAll(prepared.spaceGuard, "");
   } catch (err) {
-    throw AppError.fromError(err, ErrorCode.BUILD_ERROR, { phase: "html-minify", filename });
+    throw AppError.fromError(err, ErrorCode.BUILD_ERROR, {
+      phase: "html-minify",
+      filename,
+    });
   }
 }
 
@@ -186,28 +251,46 @@ export function minifySvg(source: string, filename = "image.svg"): string {
       multipass: true,
       floatPrecision: 6,
       js2svg: { pretty: false },
-      plugins: [{
-        name: "preset-default",
-        params: {
-          overrides: {
-            cleanupIds: false,
-            removeDesc: false,
-            removeHiddenElems: false,
-            removeUnknownsAndDefaults: { keepDataAttrs: true, keepAriaAttrs: true },
+      plugins: [
+        {
+          name: "preset-default",
+          params: {
+            overrides: {
+              cleanupIds: false,
+              removeDesc: false,
+              removeHiddenElems: false,
+              removeUnknownsAndDefaults: {
+                keepDataAttrs: true,
+                keepAriaAttrs: true,
+              },
+            },
           },
         },
-      }],
+      ],
     });
-    return Buffer.byteLength(result.data) < Buffer.byteLength(source) ? result.data : source;
+    return Buffer.byteLength(result.data) < Buffer.byteLength(source)
+      ? result.data
+      : source;
   } catch (err) {
-    throw AppError.fromError(err, ErrorCode.BUILD_ERROR, { phase: "svg-minify", filename });
+    throw AppError.fromError(err, ErrorCode.BUILD_ERROR, {
+      phase: "svg-minify",
+      filename,
+    });
   }
 }
 
 /** Typed work item accepted by the CPU minifier worker pool. */
 export type MinifyWorkerTask =
   | { kind: "html"; source: string; filename: string }
-  | { kind: "js"; source: string; options: { module?: boolean; inline?: boolean; internalProperties?: readonly string[] } }
+  | {
+      kind: "js";
+      source: string;
+      options: {
+        module?: boolean;
+        inline?: boolean;
+        internalProperties?: readonly string[];
+      };
+    }
   | { kind: "css"; source: string; filename: string; inline: boolean }
   | { kind: "svg"; source: string; filename: string };
 
@@ -227,7 +310,12 @@ export function serializeMinifyError(err: unknown): SerializedError {
       message: err.message,
       code: err.code,
       context: err.context,
-      cause: err.cause instanceof Error ? err.cause.message : err.cause === undefined ? undefined : String(err.cause),
+      cause:
+        err.cause instanceof Error
+          ? err.cause.message
+          : err.cause === undefined
+            ? undefined
+            : String(err.cause),
       stack: err.stack,
     };
   }
@@ -238,14 +326,17 @@ export function serializeMinifyError(err: unknown): SerializedError {
 }
 
 function deserializeMinifyError(error: SerializedError): Error {
-  const code = error.code && (Object.values(ErrorCode) as string[]).includes(error.code)
-    ? error.code as ErrorCode
-    : undefined;
+  const code =
+    error.code && (Object.values(ErrorCode) as string[]).includes(error.code)
+      ? (error.code as ErrorCode)
+      : undefined;
   if (code) {
     return new AppError(
       error.message,
       code,
-      typeof error.context === "object" && error.context !== null ? error.context as Record<string, unknown> : undefined,
+      typeof error.context === "object" && error.context !== null
+        ? (error.context as Record<string, unknown>)
+        : undefined,
       error.cause ? new Error(error.cause) : undefined,
     );
   }
@@ -284,8 +375,8 @@ interface WorkerSlot {
 
 class WorkerUnavailableError extends Error {}
 
-let workerSlots: WorkerSlot[] = [];
-let jobQueue: PoolJob[] = [];
+const workerSlots: WorkerSlot[] = [];
+const jobQueue: PoolJob[] = [];
 let nextJobId = 1;
 let workersUnavailable = false;
 let idleTermination: ReturnType<typeof setTimeout> | null = null;
@@ -298,23 +389,36 @@ function clearIdleTermination(): void {
 }
 
 function scheduleIdleTermination(): void {
-  if (idleTermination || jobQueue.length > 0 || workerSlots.some(slot => slot.busy)) return;
+  if (
+    idleTermination ||
+    jobQueue.length > 0 ||
+    workerSlots.some((slot) => slot.busy)
+  )
+    return;
   idleTermination = setTimeout(() => {
     idleTermination = null;
-    if (jobQueue.length > 0 || workerSlots.some(slot => slot.busy)) return;
+    if (jobQueue.length > 0 || workerSlots.some((slot) => slot.busy)) return;
     void disposeMinifyPool();
   }, 30_000);
   idleTermination.unref?.();
 }
 
-function settleJob(slot: WorkerSlot, message: { ok: boolean; value?: string; error?: SerializedError }): void {
+function settleJob(
+  slot: WorkerSlot,
+  message: { ok: boolean; value?: string; error?: SerializedError },
+): void {
   const job = slot.job;
   if (!job) return;
   slot.job = undefined;
   slot.busy = false;
   slot.worker.unref();
   if (message.ok) job.resolve(message.value ?? "");
-  else job.reject(deserializeMinifyError(message.error ?? { message: "Minifier worker failed" }));
+  else
+    job.reject(
+      deserializeMinifyError(
+        message.error ?? { message: "Minifier worker failed" },
+      ),
+    );
   dispatchJobs();
   scheduleIdleTermination();
 }
@@ -323,11 +427,11 @@ function createSlot(): WorkerSlot | null {
   try {
     const worker = new Worker(new URL("./minify-worker.ts", import.meta.url));
     const slot: WorkerSlot = { worker, busy: false, terminated: false };
-    worker.on("message", message => settleJob(slot, message));
-    worker.on("error", err => {
+    worker.on("message", (message) => settleJob(slot, message));
+    worker.on("error", (err) => {
       failSlot(slot, err);
     });
-    worker.on("exit", code => {
+    worker.on("exit", (code) => {
       if (slot.terminated) return;
       if (slot.job || code !== 0) {
         failSlot(slot, new Error(`Minifier worker exited with code ${code}`));
@@ -348,7 +452,11 @@ function removeSlot(slot: WorkerSlot): void {
   slot.terminated = true;
   const index = workerSlots.indexOf(slot);
   if (index !== -1) workerSlots.splice(index, 1);
-  try { void slot.worker.terminate(); } catch { /* worker already gone */ }
+  try {
+    void slot.worker.terminate();
+  } catch {
+    /* worker already gone */
+  }
 }
 
 function failSlot(slot: WorkerSlot, err: unknown): void {
@@ -357,7 +465,12 @@ function failSlot(slot: WorkerSlot, err: unknown): void {
   slot.job = undefined;
   slot.busy = false;
   removeSlot(slot);
-  if (job) job.reject(new WorkerUnavailableError(err instanceof Error ? err.message : String(err)));
+  if (job)
+    job.reject(
+      new WorkerUnavailableError(
+        err instanceof Error ? err.message : String(err),
+      ),
+    );
   dispatchJobs();
 }
 
@@ -366,15 +479,19 @@ function dispatchJobs(): void {
   const maxWorkers = cpuConcurrency(8);
   while (jobQueue.length > 0) {
     if (workersUnavailable || maxWorkers <= 1) {
-      for (const job of jobQueue.splice(0)) job.reject(new WorkerUnavailableError("Worker pool unavailable"));
+      for (const job of jobQueue.splice(0))
+        job.reject(new WorkerUnavailableError("Worker pool unavailable"));
       return;
     }
-    let slot = workerSlots.find(candidate => !candidate.busy && !candidate.terminated);
+    let slot = workerSlots.find(
+      (candidate) => !candidate.busy && !candidate.terminated,
+    );
     if (!slot) {
       if (workerSlots.length >= maxWorkers) return;
       slot = createSlot() ?? undefined;
       if (!slot) {
-        for (const job of jobQueue.splice(0)) job.reject(new WorkerUnavailableError("Worker pool unavailable"));
+        for (const job of jobQueue.splice(0))
+          job.reject(new WorkerUnavailableError("Worker pool unavailable"));
         return;
       }
       workerSlots.push(slot);
@@ -389,7 +506,11 @@ function dispatchJobs(): void {
       slot.busy = false;
       slot.job = undefined;
       removeSlot(slot);
-      job.reject(new WorkerUnavailableError(err instanceof Error ? err.message : String(err)));
+      job.reject(
+        new WorkerUnavailableError(
+          err instanceof Error ? err.message : String(err),
+        ),
+      );
       dispatchJobs();
       return;
     }
@@ -406,15 +527,18 @@ function enqueueMinifyTask(task: MinifyWorkerTask): Promise<string> {
 
 async function runMinifyTask(task: MinifyWorkerTask): Promise<string> {
   if (task.kind === "html") {
-    if (workersUnavailable || cpuConcurrency(8) <= 1) return minifyHtml(task.source, task.filename);
+    if (workersUnavailable || cpuConcurrency(8) <= 1)
+      return minifyHtml(task.source, task.filename);
     try {
       return await enqueueMinifyTask(task);
     } catch (err) {
-      if (err instanceof WorkerUnavailableError) return minifyHtml(task.source, task.filename);
+      if (err instanceof WorkerUnavailableError)
+        return minifyHtml(task.source, task.filename);
       throw err;
     }
   }
-  if (workersUnavailable || cpuConcurrency(8) <= 1) return executeMinifyTask(task);
+  if (workersUnavailable || cpuConcurrency(8) <= 1)
+    return executeMinifyTask(task);
   try {
     return await enqueueMinifyTask(task);
   } catch (err) {
@@ -424,7 +548,14 @@ async function runMinifyTask(task: MinifyWorkerTask): Promise<string> {
 }
 
 /** Minify JavaScript off the main thread; used for client bundles and Mermaid. */
-export async function minifyJavaScriptAsync(source: string, options: { module?: boolean; inline?: boolean; internalProperties?: readonly string[] } = {}): Promise<string> {
+export async function minifyJavaScriptAsync(
+  source: string,
+  options: {
+    module?: boolean;
+    inline?: boolean;
+    internalProperties?: readonly string[];
+  } = {},
+): Promise<string> {
   return runMinifyTask({ kind: "js", source, options });
 }
 
@@ -437,27 +568,35 @@ export async function disposeMinifyPool(): Promise<void> {
     const job = slot.job;
     slot.job = undefined;
     slot.busy = false;
-    if (job) job.reject(new WorkerUnavailableError("Minifier worker pool disposed"));
+    if (job)
+      job.reject(new WorkerUnavailableError("Minifier worker pool disposed"));
     try {
       await Promise.resolve(slot.worker.terminate());
     } catch {
       /* already exited */
     }
   }
-  for (const job of queued) job.reject(new WorkerUnavailableError("Minifier worker pool disposed"));
+  for (const job of queued)
+    job.reject(new WorkerUnavailableError("Minifier worker pool disposed"));
 }
 
 /** SVGs use their existing public URLs; never overwrite the source files. */
-export async function minifySvgFiles(publicDir: string, outputDir: string): Promise<MinificationStats> {
+export async function minifySvgFiles(
+  publicDir: string,
+  outputDir: string,
+): Promise<MinificationStats> {
   const stats = { files: 0, bytesBefore: 0, bytesAfter: 0 };
-  const files = [...new Bun.Glob("**/*.svg").scanSync({ cwd: publicDir, onlyFiles: true })].sort();
+  const files = [
+    ...new Bun.Glob("**/*.svg").scanSync({ cwd: publicDir, onlyFiles: true }),
+  ].sort();
   if (files.length === 0) return stats;
   const concurrency = files.length > 1 ? defaultConcurrency(8) : 1;
-  await mapLimit(files, concurrency, async file => {
+  await mapLimit(files, concurrency, async (file) => {
     const source = await Bun.file(join(publicDir, file)).text();
-    const minified = files.length > 1
-      ? await runMinifyTask({ kind: "svg", source, filename: file })
-      : minifySvg(source, file);
+    const minified =
+      files.length > 1
+        ? await runMinifyTask({ kind: "svg", source, filename: file })
+        : minifySvg(source, file);
     await Bun.write(join(outputDir, file), minified);
     stats.files++;
     stats.bytesBefore += Buffer.byteLength(source);
@@ -467,16 +606,28 @@ export async function minifySvgFiles(publicDir: string, outputDir: string): Prom
 }
 
 /** Only explicitly declared, unescaped, non-interpolated HTML constants. */
-export async function minifyHtmlTemplateConstant(source: string, name: string): Promise<string> {
-  if (!/^[A-Za-z_$][\w$]*$/.test(name)) throw new Error(`Invalid HTML template constant '${name}'`);
+export async function minifyHtmlTemplateConstant(
+  source: string,
+  name: string,
+): Promise<string> {
+  if (!/^[A-Za-z_$][\w$]*$/.test(name))
+    throw new Error(`Invalid HTML template constant '${name}'`);
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`\\bconst\\s+${escapedName}\\s*=\\s*\x60([^\x60]*)\x60\\s*;`);
+  const pattern = new RegExp(
+    `\\bconst\\s+${escapedName}\\s*=\\s*\x60([^\x60]*)\x60\\s*;`,
+  );
   const match = pattern.exec(source);
   if (!match || /\\|\$\{/.test(match[1])) {
-    throw new Error(`HTML template '${name}' must be a static, unescaped template literal`);
+    throw new Error(
+      `HTML template '${name}' must be a static, unescaped template literal`,
+    );
   }
   const html = await minifyHtml(match[1], `${name}.html`);
-  return source.slice(0, match.index) + `const ${name} = ${JSON.stringify(html)};` + source.slice(match.index + match[0].length);
+  return (
+    source.slice(0, match.index) +
+    `const ${name} = ${JSON.stringify(html)};` +
+    source.slice(match.index + match[0].length)
+  );
 }
 
 export interface MinificationStats {
@@ -486,17 +637,22 @@ export interface MinificationStats {
 }
 
 /** Final pass for all build modes, after plugins and before publishing staging. */
-export async function minifyHtmlFiles(directory: string): Promise<MinificationStats> {
+export async function minifyHtmlFiles(
+  directory: string,
+): Promise<MinificationStats> {
   const stats = { files: 0, bytesBefore: 0, bytesAfter: 0 };
-  const files = [...new Bun.Glob("**/*.html").scanSync({ cwd: directory, onlyFiles: true })].sort();
+  const files = [
+    ...new Bun.Glob("**/*.html").scanSync({ cwd: directory, onlyFiles: true }),
+  ].sort();
   if (files.length === 0) return stats;
   const concurrency = files.length > 1 ? defaultConcurrency(16) : 1;
-  await mapLimit(files, concurrency, async file => {
+  await mapLimit(files, concurrency, async (file) => {
     const path = join(directory, file);
     const source = await Bun.file(path).text();
-    const minified = files.length > 1
-      ? await runMinifyTask({ kind: "html", source, filename: file })
-      : await minifyHtml(source, file);
+    const minified =
+      files.length > 1
+        ? await runMinifyTask({ kind: "html", source, filename: file })
+        : await minifyHtml(source, file);
     await Bun.write(path, minified);
     stats.files++;
     stats.bytesBefore += Buffer.byteLength(source);

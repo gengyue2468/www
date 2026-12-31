@@ -19,7 +19,11 @@ class RenderCache {
   }
 
   set(filePath: string, mtime: number, result: RenderedContent): void {
-    this.cache.set(filePath, { mtime, frontmatter: result.frontmatter, html: result.html });
+    this.cache.set(filePath, {
+      mtime,
+      frontmatter: result.frontmatter,
+      html: result.html,
+    });
   }
 
   clear(): void {
@@ -38,13 +42,18 @@ async function getFileMtime(filePath: string): Promise<number | null> {
   }
 }
 
-export async function getCachedRender(filePath: string): Promise<RenderedContent | undefined> {
+export async function getCachedRender(
+  filePath: string,
+): Promise<RenderedContent | undefined> {
   const mtime = await getFileMtime(filePath);
   if (mtime === null) return undefined;
   return renderCache.get(filePath, mtime);
 }
 
-export async function setCachedRender(filePath: string, result: RenderedContent): Promise<void> {
+export async function setCachedRender(
+  filePath: string,
+  result: RenderedContent,
+): Promise<void> {
   const mtime = await getFileMtime(filePath);
   if (mtime === null) return;
   renderCache.set(filePath, mtime, result);

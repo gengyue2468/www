@@ -1,6 +1,9 @@
 import { build } from "../build.js";
 import { AppError, ErrorCode, errorReporter } from "./errors.js";
-import { DEV_BUILD_RESULT_PREFIX, type DevBuildResultMessage } from "./dev-build-protocol.js";
+import {
+  DEV_BUILD_RESULT_PREFIX,
+  type DevBuildResultMessage,
+} from "./dev-build-protocol.js";
 
 // Persistent development build worker. The preview parent starts this process
 // once, reuses it across content/public/layout edits, and restarts it when
@@ -25,7 +28,9 @@ process.on("SIGTERM", () => {
 });
 
 function sendResult(message: DevBuildResultMessage): void {
-  process.stdout.write(`${DEV_BUILD_RESULT_PREFIX}${JSON.stringify(message)}\n`);
+  process.stdout.write(
+    `${DEV_BUILD_RESULT_PREFIX}${JSON.stringify(message)}\n`,
+  );
 }
 
 async function runBuild(id: string): Promise<void> {
@@ -34,7 +39,9 @@ async function runBuild(id: string): Promise<void> {
     await build({ development: true });
     sendResult({ id, ok: true });
   } catch (err) {
-    const error = AppError.isAppError(err) ? err : AppError.fromError(err, ErrorCode.BUILD_ERROR);
+    const error = AppError.isAppError(err)
+      ? err
+      : AppError.fromError(err, ErrorCode.BUILD_ERROR);
     errorReporter.report(error);
     sendResult({ id, ok: false, error: error.message });
   } finally {

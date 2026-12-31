@@ -12,17 +12,36 @@ export function renderDropdownGroup(subtitle: string, content: string): string {
 export function renderDropdown(
   label: string,
   content: string,
-  options: { triggerClass?: string; active?: boolean; chevron?: boolean; listIcon?: boolean; iconOnly?: boolean } = {}
+  options: {
+    triggerClass?: string;
+    active?: boolean;
+    chevron?: boolean;
+    listIcon?: boolean;
+    iconOnly?: boolean;
+  } = {},
 ): string {
   const attributes = [`label="${escapeHtmlAttr(label)}"`];
-  if (options.triggerClass) attributes.push(`trigger-class="${escapeHtmlAttr(options.triggerClass)}"`);
+  if (options.triggerClass)
+    attributes.push(`trigger-class="${escapeHtmlAttr(options.triggerClass)}"`);
   if (options.active) attributes.push("active");
   if (options.chevron) attributes.push("chevron");
   if (options.listIcon) attributes.push("list-icon");
   if (options.iconOnly) attributes.push("icon-only");
-  const classes = ["nav-menu-label", options.triggerClass, options.active ? "active" : ""].filter(Boolean).join(" ");
-  const accessible = options.iconOnly ? ` aria-label="${escapeHtmlAttr(label)}" title="${escapeHtmlAttr(label)}"` : "";
-  const icon = options.listIcon ? icons.list : options.chevron ? icons.chevron : "";
+  const classes = [
+    "nav-menu-label",
+    options.triggerClass,
+    options.active ? "active" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const accessible = options.iconOnly
+    ? ` aria-label="${escapeHtmlAttr(label)}" title="${escapeHtmlAttr(label)}"`
+    : "";
+  const icon = options.listIcon
+    ? icons.list
+    : options.chevron
+      ? icons.chevron
+      : "";
   const trigger = `<summary class="${escapeHtmlAttr(classes)}"${accessible}><span data-dropdown-label${options.iconOnly ? " hidden" : ""}>${escapeHtmlText(label)}</span>${icon}</summary>`;
   return `<site-dropdown data-prerendered ${attributes.join(" ")}><details class="nav-dropdown">${trigger}<div class="nav-dropdown-menu">${content}</div></details></site-dropdown>`;
 }
@@ -30,5 +49,11 @@ export function renderDropdown(
 export const dropdownPlugin: Plugin = {
   name: "site-dropdown",
   webComponents: [{ tagName: "site-dropdown", scriptKey: "site-dropdown" }],
-  clientScripts: [{ key: "site-dropdown", fileName: "site-dropdown", sourcePath: "ui/site-dropdown.js" }],
+  clientScripts: [
+    {
+      key: "site-dropdown",
+      fileName: "site-dropdown",
+      sourcePath: "ui/dropdown.ts",
+    },
+  ],
 };

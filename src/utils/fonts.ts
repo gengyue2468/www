@@ -15,8 +15,18 @@ const LOCAL_FONTS = [
 
 /** Emit one shared stylesheet with the original, cache-stable font URLs. */
 export async function prepareFontAssets(distDir: string): Promise<string> {
-  const source = await readFileContent(join(config.dirs.public, FONT_DIR, "result.css"));
-  const css = minifyCss(source.replaceAll('local("Source Han Serif CN VF")', LOCAL_FONTS), "fonts.css");
-  const file = await emitHashedTextAsset(join(distDir, FONT_DIR), "result", ".css", css);
+  const source = await readFileContent(
+    join(config.dirs.public, FONT_DIR, "result.css"),
+  );
+  const css = minifyCss(
+    source.replaceAll('local("Source Han Serif CN VF")', LOCAL_FONTS),
+    "fonts.css",
+  );
+  const file = await emitHashedTextAsset(
+    join(distDir, FONT_DIR),
+    "result",
+    ".css",
+    css,
+  );
   return `/${FONT_DIR}/${file}`;
 }

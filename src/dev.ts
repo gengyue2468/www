@@ -17,7 +17,11 @@ import {
 } from "./utils/dev-live-reload.js";
 
 const configuredPort = Number(process.env.PORT || 3000);
-if (!Number.isInteger(configuredPort) || configuredPort < 1 || configuredPort > 65535) {
+if (
+  !Number.isInteger(configuredPort) ||
+  configuredPort < 1 ||
+  configuredPort > 65535
+) {
   throw new Error(`Invalid PORT: ${process.env.PORT}`);
 }
 const PORT = configuredPort;
@@ -45,9 +49,14 @@ try {
 }
 const buildRunner = createDevBuildRunner({ rootDir });
 
-const serveFile = createPreviewFileHandler(currentConfig.dirs, getUnversionedPageAssetPaths(), {
-  transformHtml: html => injectLiveReload(html, liveReload.currentBuildId()),
-});
+const serveFile = createPreviewFileHandler(
+  currentConfig.dirs,
+  getUnversionedPageAssetPaths(),
+  {
+    transformHtml: (html) =>
+      injectLiveReload(html, liveReload.currentBuildId()),
+  },
+);
 
 let activeRebuild: Promise<void> | null = null;
 let pending = false;
@@ -60,8 +69,17 @@ let watchers: Array<ReturnType<typeof watch>> = [];
 
 function computeRebuildFiles(targetConfig: Config): Set<string> {
   return new Set([
-    ...SITE_STYLESHEETS.map(file => resolve(join(targetConfig.dirs.public, file))),
-    resolve(join(targetConfig.dirs.public, "fonts", "source-han-serif-cn-vf", "result.css")),
+    ...SITE_STYLESHEETS.map((file) =>
+      resolve(join(targetConfig.dirs.public, file)),
+    ),
+    resolve(
+      join(
+        targetConfig.dirs.public,
+        "fonts",
+        "source-han-serif-cn-vf",
+        "result.css",
+      ),
+    ),
   ]);
 }
 
@@ -93,10 +111,20 @@ function scheduleRebuild(changedFile: string): void {
 function handleFileChange(fullPath: string): void {
   if (closing) return;
   const pathParts = fullPath.split(/[\\/]/);
-  if (pathParts.includes("node_modules") || pathParts.includes(".git") || pathParts.includes(".obsidian")) return;
+  if (
+    pathParts.includes("node_modules") ||
+    pathParts.includes(".git") ||
+    pathParts.includes(".obsidian")
+  )
+    return;
   // Ignore editor swap/backup/temp files, especially during atomic saves.
   const name = pathParts.at(-1) || "";
-  if (name.startsWith(".") || name === "4913" || /(?:~|\.sw[opx]|\.tmp|\.bak|\.map)$/.test(name)) return;
+  if (
+    name.startsWith(".") ||
+    name === "4913" ||
+    /(?:~|\.sw[opx]|\.tmp|\.bak|\.map)$/.test(name)
+  )
+    return;
 
   const absolutePath = resolve(fullPath);
   if (absolutePath === proxyConfigPath) {
@@ -105,7 +133,12 @@ function handleFileChange(fullPath: string): void {
   }
 
   const publicRelative = relative(publicRoot, absolutePath);
-  if (!publicRelative.startsWith("..") && !isAbsolute(publicRelative) && !rebuildFiles.has(absolutePath) && !/\.(?:svg|js|css|png|jpe?g|webp|avif|gif)$/i.test(absolutePath)) {
+  if (
+    !publicRelative.startsWith("..") &&
+    !isAbsolute(publicRelative) &&
+    !rebuildFiles.has(absolutePath) &&
+    !/\.(?:svg|js|css|png|jpe?g|webp|avif|gif)$/i.test(absolutePath)
+  ) {
     return;
   }
 
@@ -127,13 +160,15 @@ function setupWatchers(): void {
   }
   watchers = [];
 
-  const watchDirectories = [...new Set([
-    resolve(currentConfig.dirs.public),
-    resolve(currentConfig.dirs.components),
-    resolve(currentConfig.dirs.layouts),
-    resolve(join(rootDir, "content")),
-    srcRoot,
-  ])];
+  const watchDirectories = [
+    ...new Set([
+      resolve(currentConfig.dirs.public),
+      resolve(currentConfig.dirs.components),
+      resolve(currentConfig.dirs.layouts),
+      resolve(join(rootDir, "content")),
+      srcRoot,
+    ]),
+  ];
 
   for (const dir of watchDirectories) {
     try {
@@ -147,7 +182,7 @@ function setupWatchers(): void {
     }
   }
 
-  if (!watchDirectories.some(dir => isPathInside(dir, proxyConfigPath))) {
+  if (!watchDirectories.some((dir) => isPathInside(dir, proxyConfigPath))) {
     const proxyDir = dirname(proxyConfigPath);
     try {
       const watcher = watch(proxyDir, (_event, filename) => {
@@ -165,9 +200,15 @@ function setupWatchers(): void {
 async function reloadParentConfig(): Promise<boolean> {
   try {
     const configUrl = `${pathToFileURL(configFile).href}?dev-config-reload=${Date.now()}`;
-    const module = await import(configUrl) as { default?: Config };
+    const module = (await import(configUrl)) as { default?: Config };
     const next = module.default;
-    if (!next || typeof next !== "object" || !next.dirs || typeof next.dirs.public !== "string" || typeof next.dirs.dist !== "string") {
+    if (
+      !next ||
+      typeof next !== "object" ||
+      !next.dirs ||
+      typeof next.dirs.public !== "string" ||
+      typeof next.dirs.dist !== "string"
+    ) {
       throw new Error("config.ts does not export a valid default config");
     }
     currentConfig = next;
@@ -178,7 +219,10 @@ async function reloadParentConfig(): Promise<boolean> {
     console.log("✓ Reloaded config.ts for preview roots and watch directories");
     return true;
   } catch (err) {
-    console.error("✗ Failed to reload config.ts; keeping previous preview configuration:", err);
+    console.error(
+      "✗ Failed to reload config.ts; keeping previous preview configuration:",
+      err,
+    );
     return false;
   }
 }
@@ -206,13 +250,17 @@ function rebuild(): Promise<void> {
             `✓ Rebuild complete in ${seconds}s${clients > 0 ? ` (live reload sent to ${clients} client${clients === 1 ? "" : "s"})` : ""}`,
           );
         } else {
-          console.error(`✗ Rebuild failed; keeping the previous output${result.error ? `: ${result.error}` : ""}`);
+          console.error(
+            `✗ Rebuild failed; keeping the previous output${result.error ? `: ${result.error}` : ""}`,
+          );
         }
       } catch (err) {
         console.error("✗ Rebuild failed; keeping the previous output:", err);
       }
     }
-  })().finally(() => { activeRebuild = null; });
+  })().finally(() => {
+    activeRebuild = null;
+  });
   return activeRebuild;
 }
 
@@ -228,25 +276,35 @@ const server = Bun.serve({
     } catch {
       return new Response("Bad Request", { status: 400 });
     }
-    if (pathname.includes("\0")) return new Response("Bad Request", { status: 400 });
+    if (pathname.includes("\0"))
+      return new Response("Bad Request", { status: 400 });
 
     if (pathname === LIVE_RELOAD_EVENTS_PATH) {
       if (req.method !== "GET") {
-        return new Response("Method Not Allowed", { status: 405, headers: { "Cache-Control": "no-store" } });
+        return new Response("Method Not Allowed", {
+          status: 405,
+          headers: { "Cache-Control": "no-store" },
+        });
       }
       server.timeout(req, 0);
       return liveReload.handleEvents(req);
     }
     if (pathname === LIVE_RELOAD_SCRIPT_PATH) {
       if (req.method !== "GET" && req.method !== "HEAD") {
-        return new Response("Method Not Allowed", { status: 405, headers: { "Cache-Control": "no-store" } });
+        return new Response("Method Not Allowed", {
+          status: 405,
+          headers: { "Cache-Control": "no-store" },
+        });
       }
-      return new Response(req.method === "HEAD" ? null : LIVE_RELOAD_CLIENT_SCRIPT, {
-        headers: {
-          "Content-Type": "application/javascript; charset=utf-8",
-          "Cache-Control": "no-store",
+      return new Response(
+        req.method === "HEAD" ? null : LIVE_RELOAD_CLIENT_SCRIPT,
+        {
+          headers: {
+            "Content-Type": "application/javascript; charset=utf-8",
+            "Cache-Control": "no-store",
+          },
         },
-      });
+      );
     }
 
     const proxyResponse = await devProxy.handle(req, url, pathname, server);
@@ -288,7 +346,11 @@ async function shutdown(): Promise<void> {
   }
 }
 
-process.once("SIGINT", () => { void shutdown(); });
-process.once("SIGTERM", () => { void shutdown(); });
+process.once("SIGINT", () => {
+  void shutdown();
+});
+process.once("SIGTERM", () => {
+  void shutdown();
+});
 
 await rebuild();

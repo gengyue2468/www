@@ -88,21 +88,36 @@ const REMOVED_ATTRIBUTES = new Set(["srcdoc", "srcset", "imagesrcset"]);
 
 export function externalLinksNewTab(html: string, siteUrl: string): string {
   const siteOrigin = new URL(siteUrl).origin;
-  return new HTMLRewriter().on("a[href]", {
-    element(element) {
-      const href = element.getAttribute("href");
-      if (!href) return;
-      let url: URL;
-      try { url = new URL(href, siteOrigin); } catch { return; }
-      if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin === siteOrigin) return;
-      element.setAttribute("target", "_blank");
-      const rel = new Set((element.getAttribute("rel") || "").split(/\s+/).filter(Boolean).map(value => value.toLowerCase()));
-      rel.delete("opener");
-      rel.add("noopener");
-      rel.add("noreferrer");
-      element.setAttribute("rel", [...rel].join(" "));
-    },
-  }).transform(html);
+  return new HTMLRewriter()
+    .on("a[href]", {
+      element(element) {
+        const href = element.getAttribute("href");
+        if (!href) return;
+        let url: URL;
+        try {
+          url = new URL(href, siteOrigin);
+        } catch {
+          return;
+        }
+        if (
+          (url.protocol !== "http:" && url.protocol !== "https:") ||
+          url.origin === siteOrigin
+        )
+          return;
+        element.setAttribute("target", "_blank");
+        const rel = new Set(
+          (element.getAttribute("rel") || "")
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((value) => value.toLowerCase()),
+        );
+        rel.delete("opener");
+        rel.add("noopener");
+        rel.add("noreferrer");
+        element.setAttribute("rel", [...rel].join(" "));
+      },
+    })
+    .transform(html);
 }
 
 function isSafeUrl(value: string): boolean {
@@ -128,8 +143,10 @@ function isSafeInlineStyle(value: string): boolean {
 function isSafeSvgAttribute(name: string, value: string): boolean {
   const normalizedName = name.toLowerCase();
   if (!SVG_ALLOWED_ATTRIBUTES.has(normalizedName)) return false;
-  if (normalizedName.startsWith("on") || normalizedName === "style") return false;
-  if (/(?:url\s*\(|javascript\s*:|vbscript\s*:|data\s*:)/i.test(value)) return false;
+  if (normalizedName.startsWith("on") || normalizedName === "style")
+    return false;
+  if (/(?:url\s*\(|javascript\s*:|vbscript\s*:|data\s*:)/i.test(value))
+    return false;
 
   if (normalizedName === "class") {
     return /^[A-Za-z0-9 _:-]+$/.test(value);
@@ -138,7 +155,10 @@ function isSafeSvgAttribute(name: string, value: string): boolean {
   return true;
 }
 
-function sanitizeSvgElement(element: HTMLRewriterTypes.Element, tagName: string): void {
+function sanitizeSvgElement(
+  element: HTMLRewriterTypes.Element,
+  tagName: string,
+): void {
   if (!SVG_ALLOWED_ELEMENTS.has(tagName)) {
     element.remove();
     return;
@@ -180,7 +200,12 @@ export function sanitizeHtml(html: string): string {
         return;
       }
 
-      if (element.tagName === "input" && !["checkbox", "radio"].includes(element.getAttribute("type")?.toLowerCase() || "")) {
+      if (
+        element.tagName === "input" &&
+        !["checkbox", "radio"].includes(
+          element.getAttribute("type")?.toLowerCase() || "",
+        )
+      ) {
         element.remove();
         return;
       }
@@ -195,7 +220,10 @@ export function sanitizeHtml(html: string): string {
 
       for (const [name, value] of element.attributes) {
         const normalizedName = name.toLowerCase();
-        if (normalizedName.startsWith("on") || REMOVED_ATTRIBUTES.has(normalizedName)) {
+        if (
+          normalizedName.startsWith("on") ||
+          REMOVED_ATTRIBUTES.has(normalizedName)
+        ) {
           element.removeAttribute(name);
         } else if (URL_ATTRIBUTES.has(normalizedName) && !isSafeUrl(value)) {
           element.removeAttribute(name);

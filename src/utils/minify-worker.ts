@@ -29,6 +29,10 @@ port.on("message", async (message: { id: number; task: MinifyWorkerTask }) => {
     const value = await runTask(message.task);
     port.postMessage({ id: message.id, ok: true, value });
   } catch (err) {
-    port.postMessage({ id: message.id, ok: false, error: serializeMinifyError(err) });
+    port.postMessage({
+      id: message.id,
+      ok: false,
+      error: serializeMinifyError(err),
+    });
   }
 });

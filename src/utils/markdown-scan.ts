@@ -19,7 +19,9 @@ export function parseFenceOpening(line: string): MarkdownFence | null {
 
 /** Whether a line closes the fence opened by `parseFenceOpening`. */
 export function isFenceClosing(line: string, fence: MarkdownFence): boolean {
-  const comparableLine = line.startsWith(fence.prefix) ? line.slice(fence.prefix.length) : line;
+  const comparableLine = line.startsWith(fence.prefix)
+    ? line.slice(fence.prefix.length)
+    : line;
   const closing = new RegExp(`^ {0,3}${fence.char}{${fence.length},}\\s*$`);
   return closing.test(comparableLine);
 }
@@ -35,7 +37,10 @@ export function skipFencedCode(text: string, index: number): number | null {
   let cursor = lineEnd === -1 ? text.length : lineEnd + 1;
   while (cursor < text.length) {
     const nextLineEnd = text.indexOf("\n", cursor);
-    const nextLine = text.slice(cursor, nextLineEnd === -1 ? text.length : nextLineEnd);
+    const nextLine = text.slice(
+      cursor,
+      nextLineEnd === -1 ? text.length : nextLineEnd,
+    );
     if (isFenceClosing(nextLine, fence)) {
       return nextLineEnd === -1 ? text.length : nextLineEnd + 1;
     }
@@ -55,7 +60,10 @@ export function skipIndentedCode(text: string, index: number): number | null {
   let cursor = lineEnd === -1 ? text.length : lineEnd + 1;
   while (cursor < text.length) {
     const nextLineEnd = text.indexOf("\n", cursor);
-    const nextLine = text.slice(cursor, nextLineEnd === -1 ? text.length : nextLineEnd);
+    const nextLine = text.slice(
+      cursor,
+      nextLineEnd === -1 ? text.length : nextLineEnd,
+    );
     if (nextLine.trim() && !/^(?: {4}|\t)/.test(nextLine)) break;
     cursor = nextLineEnd === -1 ? text.length : nextLineEnd + 1;
   }

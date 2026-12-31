@@ -1,4 +1,4 @@
-import type { Plugin } from "./plugin.js";
+import type { MarkdownEnv, MarkdownToken, Plugin } from "./plugin.js";
 import { escapeHtmlAttr, escapeHtmlText } from "../utils/seo.js";
 import {
   TAB_ITEM_INFO,
@@ -26,9 +26,11 @@ interface TabItemMeta {
   title: string;
 }
 
-function uniqueSectionId(env: any, base: string): string {
-  if (!env.__tabViewIds) env.__tabViewIds = new Set<string>();
-  const ids: Set<string> = env.__tabViewIds;
+function uniqueSectionId(env: MarkdownEnv, base: string): string {
+  const stored = env.__tabViewIds;
+  const ids: Set<string> =
+    stored instanceof Set ? (stored as Set<string>) : new Set<string>();
+  env.__tabViewIds = ids;
   let id = base;
   let suffix = 2;
   while (ids.has(id)) id = `${base}-${suffix++}`;
@@ -38,8 +40,10 @@ function uniqueSectionId(env: any, base: string): string {
 
 function renderTabButton(title: string, id: string, selected: boolean): string {
   const safeId = escapeHtmlAttr(id);
-  return `<button class="tab-button" type="button" id="${safeId}" role="tab" aria-selected="${selected}" ` +
-    `aria-controls="${safeId}-content" tabindex="${selected ? 0 : -1}">${escapeHtmlText(title)}</button>`;
+  return (
+    `<button class="tab-button" type="button" id="${safeId}" role="tab" aria-selected="${selected}" ` +
+    `aria-controls="${safeId}-content" tabindex="${selected ? 0 : -1}">${escapeHtmlText(title)}</button>`
+  );
 }
 
 function renderPanelOpening(id: string, selected: boolean): string {
@@ -54,9 +58,17 @@ function renderTabsOpening(buttons: string[]): string {
 const TABS_CLOSING = "</div></content-tabs></div>";
 
 /** HTML content is rendered and sanitized by the caller; titles are plain text. */
-export function renderContentTabs(tabs: ContentTab[], idPrefix: string): string {
-  const buttons = tabs.map((tab, index) => renderTabButton(tab.title, `${idPrefix}-${index}`, index === 0));
-  const panels = tabs.map((tab, index) => `${renderPanelOpening(`${idPrefix}-${index}`, index === 0)}${tab.html}</div>`);
+export function renderContentTabs(
+  tabs: ContentTab[],
+  idPrefix: string,
+): string {
+  const buttons = tabs.map((tab, index) =>
+    renderTabButton(tab.title, `${idPrefix}-${index}`, index === 0),
+  );
+  const panels = tabs.map(
+    (tab, index) =>
+      `${renderPanelOpening(`${idPrefix}-${index}`, index === 0)}${tab.html}</div>`,
+  );
   return `${renderTabsOpening(buttons)}${panels.join("\n")}${TABS_CLOSING}`;
 }
 
@@ -72,7 +84,7 @@ export const contentTabsPlugin: Plugin = {
   containers: [
     {
       type: "tabs",
-      validate: params => params.trim().match(TABS_INFO),
+      validate: (params) => params.trim().match(TABS_INFO),
       render(tokens, idx, _options, env) {
         const opening = tokens[idx];
         if (opening.nesting === -1) {
@@ -82,17 +94,28 @@ export const contentTabsPlugin: Plugin = {
 
         const options = parseTabsOptions(opening.info);
         const buttons: string[] = [];
-        const idPrefix = `${env?.tabIdPrefix || "content"}-tabs-${idx}`;
+        const tabPrefix =
+          typeof env.tabIdPrefix === "string" && env.tabIdPrefix
+            ? env.tabIdPrefix
+            : "content";
+        const idPrefix = `${tabPrefix}-tabs-${idx}`;
         const sectionIds: string[] = [];
-        let closingToken: any = null;
+        let closingToken: MarkdownToken | null = null;
 
         for (let cursor = idx + 1; cursor < tokens.length; cursor++) {
           const token = tokens[cursor];
-          if (token.type === "container_tabs_close" && token.level === opening.level) {
+          if (
+            token.type === "container_tabs_close" &&
+            token.level === opening.level
+          ) {
             closingToken = token;
             break;
           }
-          if (token.type !== "container_tab-item_open" || token.level !== opening.level + 1) continue;
+          if (
+            token.type !== "container_tab-item_open" ||
+            token.level !== opening.level + 1
+          )
+            continue;
 
           const info = parseTabItemInfo(token.info);
           if (!info) continue;
@@ -116,7 +139,11 @@ export const contentTabsPlugin: Plugin = {
 
           for (let close = cursor + 1; close < tokens.length; close++) {
             const candidate = tokens[close];
-            if (candidate.type === "container_tab-item_close" && candidate.level === token.level && candidate.nesting === -1) {
+            if (
+              candidate.type === "container_tab-item_close" &&
+              candidate.level === token.level &&
+              candidate.nesting === -1
+            ) {
               candidate.meta = { ...candidate.meta, contentTab: meta };
               break;
             }
@@ -125,19 +152,21 @@ export const contentTabsPlugin: Plugin = {
           buttons.push(renderTabButton(info.title, meta.id, selected));
         }
 
-        if (closingToken) closingToken.meta = { ...closingToken.meta, tabsView: options.view };
+        if (closingToken)
+          closingToken.meta = { ...closingToken.meta, tabsView: options.view };
 
         if (!options.view) return `${renderTabsOpening(buttons)}\n`;
 
-        const defaultTab = options.defaultTab && sectionIds.includes(options.defaultTab)
-          ? options.defaultTab
-          : sectionIds[0] || "";
+        const defaultTab =
+          options.defaultTab && sectionIds.includes(options.defaultTab)
+            ? options.defaultTab
+            : sectionIds[0] || "";
         return `<tabbed-view data-default-tab="${escapeHtmlAttr(defaultTab)}">${renderTabsOpening(buttons)}\n`;
       },
     },
     {
       type: "tab-item",
-      validate: params => params.trim().match(TAB_ITEM_INFO),
+      validate: (params) => params.trim().match(TAB_ITEM_INFO),
       render(tokens, idx) {
         const token = tokens[idx];
         const meta: TabItemMeta | undefined = token.meta?.contentTab;
@@ -157,12 +186,20 @@ export const contentTabsPlugin: Plugin = {
           ? ` data-title="${escapeHtmlAttr(meta.title)}"${meta.external ? ` data-external="${escapeHtmlAttr(meta.external)}"` : ""}`
           : "";
         const section = `<section class="tabbed-view-panel" id="${escapeHtmlAttr(meta.sectionId || "")}"${sectionAttrs}>`;
-        return meta.lazy ? `${panel}${section}<template>\n` : `${panel}${section}\n`;
+        return meta.lazy
+          ? `${panel}${section}<template>\n`
+          : `${panel}${section}\n`;
       },
     },
   ],
   webComponents: [{ tagName: "content-tabs", scriptKey: "content-tabs" }],
-  clientScripts: [{ key: "content-tabs", fileName: "content-tabs", sourcePath: "content/content-tabs.js" }],
+  clientScripts: [
+    {
+      key: "content-tabs",
+      fileName: "content-tabs",
+      sourcePath: "content/content-tabs.ts",
+    },
+  ],
   hooks: {
     beforeEmitPageMarkdown(_route, markdown) {
       return renderTabbedViewMarkdown(markdown);

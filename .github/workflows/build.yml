@@ -26,5 +26,6 @@ jobs:
             flock -n 9 || { printf '%s\n' 'Another deployment is already running.' >&2; exit 1; }
             git pull --ff-only
             bun install --frozen-lockfile
+            bun run lint
             bun run typecheck
             bun run build

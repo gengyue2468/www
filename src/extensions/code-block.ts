@@ -7,7 +7,9 @@ export function processCodeBlocks(html: string): string {
     .on("code-block, mermaid-diagram, pre.ascii-art", {
       element(element) {
         excluded++;
-        element.onEndTag(() => { excluded--; });
+        element.onEndTag(() => {
+          excluded--;
+        });
       },
     })
     .on("pre", {
@@ -20,7 +22,10 @@ export function processCodeBlocks(html: string): string {
     .transform(html);
 }
 
-function enhanceContent(_route: string, content: RenderedContent): RenderedContent {
+function enhanceContent(
+  _route: string,
+  content: RenderedContent,
+): RenderedContent {
   return { ...content, html: processCodeBlocks(content.html) };
 }
 
@@ -28,5 +33,11 @@ export const codeBlockPlugin: Plugin = {
   name: "code-block",
   hooks: { beforeRenderPage: enhanceContent, beforeRenderPost: enhanceContent },
   webComponents: [{ tagName: "code-block", scriptKey: "code-block" }],
-  clientScripts: [{ key: "code-block", fileName: "code-block", sourcePath: "content/code-block.js" }],
+  clientScripts: [
+    {
+      key: "code-block",
+      fileName: "code-block",
+      sourcePath: "content/code-block.ts",
+    },
+  ],
 };

@@ -16,25 +16,56 @@ export function processImageViewers(html: string): string {
     .on("a, button, pre, code, svg, picture, image-viewer, [data-no-viewer]", {
       element(element) {
         // Images themselves are void elements, and have no end-tag callback.
-        if (["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"].includes(element.tagName)) return;
+        if (
+          [
+            "area",
+            "base",
+            "br",
+            "col",
+            "embed",
+            "hr",
+            "img",
+            "input",
+            "link",
+            "meta",
+            "param",
+            "source",
+            "track",
+            "wbr",
+          ].includes(element.tagName)
+        )
+          return;
         excluded++;
-        element.onEndTag(() => { excluded--; });
+        element.onEndTag(() => {
+          excluded--;
+        });
       },
     })
     .on("img", {
       element(element) {
         const rawSrc = element.getAttribute("src");
         const src = rawSrc ? decodeAttribute(rawSrc) : "";
-        if (excluded || !src || element.hasAttribute("data-no-viewer")
-          || element.getAttribute("aria-hidden") === "true"
-          || element.getAttribute("role") === "presentation"
-          || element.getAttribute("class")?.split(/\s+/).includes("ttyd-mascot")) return;
+        if (
+          excluded ||
+          !src ||
+          element.hasAttribute("data-no-viewer") ||
+          element.getAttribute("aria-hidden") === "true" ||
+          element.getAttribute("role") === "presentation" ||
+          element.getAttribute("class")?.split(/\s+/).includes("ttyd-mascot")
+        )
+          return;
         try {
-          if (!["https:", "http:"].includes(new URL(src, config.site.url).protocol)) return;
+          if (
+            !["https:", "http:"].includes(
+              new URL(src, config.site.url).protocol,
+            )
+          )
+            return;
         } catch {
           return;
         }
-        const label = decodeAttribute(element.getAttribute("alt") || "").trim() || "图片";
+        const label =
+          decodeAttribute(element.getAttribute("alt") || "").trim() || "图片";
         element.before(
           `<image-viewer><a class="image-viewer-link" href="${escapeHtmlAttr(src)}" aria-label="${escapeHtmlAttr(`查看大图：${label}`)}">`,
           { html: true },
@@ -45,7 +76,10 @@ export function processImageViewers(html: string): string {
     .transform(html);
 }
 
-function enhanceContent(_route: string, content: RenderedContent): RenderedContent {
+function enhanceContent(
+  _route: string,
+  content: RenderedContent,
+): RenderedContent {
   return { ...content, html: processImageViewers(content.html) };
 }
 
@@ -53,5 +87,11 @@ export const imageViewerPlugin: Plugin = {
   name: "image-viewer",
   hooks: { beforeRenderPage: enhanceContent, beforeRenderPost: enhanceContent },
   webComponents: [{ tagName: "image-viewer", scriptKey: "image-viewer" }],
-  clientScripts: [{ key: "image-viewer", fileName: "image-viewer", sourcePath: "content/image-viewer.js" }],
+  clientScripts: [
+    {
+      key: "image-viewer",
+      fileName: "image-viewer",
+      sourcePath: "content/image-viewer.ts",
+    },
+  ],
 };

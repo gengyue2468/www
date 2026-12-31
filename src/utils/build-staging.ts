@@ -8,7 +8,11 @@ export function isProcessAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    return err instanceof Error && "code" in err && (err as NodeJS.ErrnoException).code === "EPERM";
+    return (
+      err instanceof Error &&
+      "code" in err &&
+      (err as NodeJS.ErrnoException).code === "EPERM"
+    );
   }
 }
 
@@ -32,7 +36,8 @@ export async function cleanAbandonedStaging(
     const match = entry.name.slice(prefix.length).match(/^([1-9]\d*)-\d{13}$/);
     if (!match) continue;
     const pid = Number(match[1]);
-    if (!Number.isSafeInteger(pid) || pid > 2_147_483_647 || isAlive(pid)) continue;
+    if (!Number.isSafeInteger(pid) || pid > 2_147_483_647 || isAlive(pid))
+      continue;
     await rm(join(parent, entry.name), { recursive: true, force: true });
     removed++;
   }

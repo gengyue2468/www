@@ -44,7 +44,10 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-async function writeAtomic(path: string, data: string | Uint8Array): Promise<void> {
+async function writeAtomic(
+  path: string,
+  data: string | Uint8Array,
+): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temporaryPath = `${path}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   try {
@@ -67,7 +70,8 @@ function decodeAttribute(value: string): string {
 
 function localPublicPath(src: string): { filePath: string } | null {
   let sitePath = src;
-  if (config.cdn && sitePath.startsWith(config.cdn)) sitePath = sitePath.slice(config.cdn.length);
+  if (config.cdn && sitePath.startsWith(config.cdn))
+    sitePath = sitePath.slice(config.cdn.length);
   if (/^https?:\/\//i.test(sitePath)) {
     try {
       const url = new URL(sitePath);
@@ -91,19 +95,35 @@ function localPublicPath(src: string): { filePath: string } | null {
   return { filePath };
 }
 
-async function cachedVariant(sourcePath: string, sourceHash: string, width: number, format: "avif" | "webp"): Promise<Buffer> {
+async function cachedVariant(
+  sourcePath: string,
+  sourceHash: string,
+  width: number,
+  format: "avif" | "webp",
+): Promise<Buffer> {
   const key = `v2:${sourceHash}:${width}:${format}:avif-q52-e4:webp-q78-e4:sharp-${sharp.versions.sharp}`;
-  const cachePath = join(CACHE_DIR, `${hashBytes(Buffer.from(key), 24)}.${format}`);
+  const cachePath = join(
+    CACHE_DIR,
+    `${hashBytes(Buffer.from(key), 24)}.${format}`,
+  );
   if (await exists(cachePath)) return readFile(cachePath);
-  const pipeline = sharp(sourcePath).resize({ width, withoutEnlargement: true });
-  const output = format === "avif"
-    ? await pipeline.avif({ quality: 52, effort: 4 }).toBuffer()
-    : await pipeline.webp({ quality: 78, effort: 4 }).toBuffer();
+  const pipeline = sharp(sourcePath).resize({
+    width,
+    withoutEnlargement: true,
+  });
+  const output =
+    format === "avif"
+      ? await pipeline.avif({ quality: 52, effort: 4 }).toBuffer()
+      : await pipeline.webp({ quality: 78, effort: 4 }).toBuffer();
   await writeAtomic(cachePath, output);
   return output;
 }
 
-async function emitVariant(distDir: string, bytes: Buffer, format: "avif" | "webp"): Promise<string> {
+async function emitVariant(
+  distDir: string,
+  bytes: Buffer,
+  format: "avif" | "webp",
+): Promise<string> {
   const fileName = `${hashBytes(bytes, 12)}.${format}`;
   const directory = join(distDir, "assets", "images");
   const outputPath = join(directory, fileName);
@@ -126,12 +146,18 @@ async function prepareImageInfo(src: string): Promise<ImageInfo | null> {
   try {
     metadata = await sharp(local.filePath).metadata();
   } catch (error) {
-    throw new Error(`Cannot read image metadata: ${local.filePath}`, { cause: error });
+    throw new Error(`Cannot read image metadata: ${local.filePath}`, {
+      cause: error,
+    });
   }
   const width = metadata.width || 0;
   const height = metadata.height || 0;
-  const transformable = width >= 640 && height > 0 && (metadata.pages ?? 1) <= 1
-    && metadata.format !== "gif" && metadata.format !== "svg";
+  const transformable =
+    width >= 640 &&
+    height > 0 &&
+    (metadata.pages ?? 1) <= 1 &&
+    metadata.format !== "gif" &&
+    metadata.format !== "svg";
   if (!transformable) {
     return width > 0 && height > 0 && metadata.format !== "svg"
       ? { width, height, avif: [], webp: [], fallback: src }
@@ -140,7 +166,9 @@ async function prepareImageInfo(src: string): Promise<ImageInfo | null> {
 
   const cap = Math.min(width, MAX_WIDTH);
   const sourceHash = hashBytes(await readFile(local.filePath), 64);
-  const widths = [...new Set([...TARGET_WIDTHS.filter(target => target < cap), cap])].filter(value => value >= 320);
+  const widths = [
+    ...new Set([...TARGET_WIDTHS.filter((target) => target < cap), cap]),
+  ].filter((value) => value >= 320);
   const distDir = config.dirs.dist;
   const avif: Variant[] = [];
   const webp: Variant[] = [];
@@ -149,18 +177,28 @@ async function prepareImageInfo(src: string): Promise<ImageInfo | null> {
       cachedVariant(local.filePath, sourceHash, variantWidth, "avif"),
       cachedVariant(local.filePath, sourceHash, variantWidth, "webp"),
     ]);
-    avif.push({ width: variantWidth, url: await emitVariant(distDir, avifBytes, "avif") });
-    webp.push({ width: variantWidth, url: await emitVariant(distDir, webpBytes, "webp") });
+    avif.push({
+      width: variantWidth,
+      url: await emitVariant(distDir, avifBytes, "avif"),
+    });
+    webp.push({
+      width: variantWidth,
+      url: await emitVariant(distDir, webpBytes, "webp"),
+    });
   }
-  const fallback = (webp.find(item => item.width >= 960) || webp[webp.length - 1]).url;
+  const fallback = (
+    webp.find((item) => item.width >= 960) || webp[webp.length - 1]
+  ).url;
   return { width, height, avif, webp, fallback };
 }
 
 function getImageInfo(src: string): Promise<ImageInfo | null> {
   let pending = imageInfoCache.get(src);
   if (!pending) {
-    pending = prepareImageInfo(src).catch(error => {
-      throw new Error(`Failed to prepare responsive image: ${src}`, { cause: error });
+    pending = prepareImageInfo(src).catch((error) => {
+      throw new Error(`Failed to prepare responsive image: ${src}`, {
+        cause: error,
+      });
     });
     imageInfoCache.set(src, pending);
   }
@@ -176,23 +214,38 @@ async function prepareAllImages(html: string): Promise<Map<string, ImageInfo>> {
     if (value) sources.add(value);
   }
   const infos = new Map<string, ImageInfo>();
-  await mapLimit([...sources], 4, async src => {
+  await mapLimit([...sources], 4, async (src) => {
     const info = await getImageInfo(src);
     if (info) infos.set(src, info);
   });
   return infos;
 }
 
-function attributeValue(element: HTMLRewriterTypes.Element, name: string): string {
+function attributeValue(
+  element: HTMLRewriterTypes.Element,
+  name: string,
+): string {
   return decodeAttribute(element.getAttribute(name) ?? "");
 }
 
 function srcset(variants: Variant[]): string {
-  return variants.map(variant => `${variant.url} ${variant.width}w`).join(", ");
+  return variants
+    .map((variant) => `${variant.url} ${variant.width}w`)
+    .join(", ");
 }
 
 function renderedAttributes(element: HTMLRewriterTypes.Element): string {
-  const skip = new Set(["src", "srcset", "sizes", "width", "height", "loading", "decoding", "fetchpriority", "data-full"]);
+  const skip = new Set([
+    "src",
+    "srcset",
+    "sizes",
+    "width",
+    "height",
+    "loading",
+    "decoding",
+    "fetchpriority",
+    "data-full",
+  ]);
   const parts: string[] = [];
   for (const [name, rawValue] of element.attributes) {
     if (skip.has(name.toLowerCase())) continue;
@@ -212,21 +265,45 @@ export async function processResponsiveImages(html: string): Promise<string> {
   return new HTMLRewriter()
     .on("a, button, picture, image-viewer, pre, code, svg, [data-no-viewer]", {
       element(element) {
-        if (["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"].includes(element.tagName)) return;
+        if (
+          [
+            "area",
+            "base",
+            "br",
+            "col",
+            "embed",
+            "hr",
+            "img",
+            "input",
+            "link",
+            "meta",
+            "param",
+            "source",
+            "track",
+            "wbr",
+          ].includes(element.tagName)
+        )
+          return;
         excluded++;
-        element.onEndTag(() => { excluded--; });
+        element.onEndTag(() => {
+          excluded--;
+        });
       },
     })
     .on(".sidenote, .marginnote", {
       element(element) {
         sidenote++;
-        element.onEndTag(() => { sidenote--; });
+        element.onEndTag(() => {
+          sidenote--;
+        });
       },
     })
     .on(".fullwidth-content", {
       element(element) {
         fullwidth++;
-        element.onEndTag(() => { fullwidth--; });
+        element.onEndTag(() => {
+          fullwidth--;
+        });
       },
     })
     .on("img", {
@@ -236,31 +313,46 @@ export async function processResponsiveImages(html: string): Promise<string> {
         const info = infos.get(src);
         const ariaHidden = element.getAttribute("aria-hidden") === "true";
         const role = element.getAttribute("role") === "presentation";
-        const mascot = element.getAttribute("class")?.split(/\s+/).includes("ttyd-mascot");
+        const mascot = element
+          .getAttribute("class")
+          ?.split(/\s+/)
+          .includes("ttyd-mascot");
         const decorative = ariaHidden || role || mascot;
-        const skipTransform = excluded > 0 || element.hasAttribute("data-no-viewer");
-        const isFirst = !skipTransform && !decorative && sidenote === 0 && firstContentImage;
+        const skipTransform =
+          excluded > 0 || element.hasAttribute("data-no-viewer");
+        const isFirst =
+          !skipTransform && !decorative && sidenote === 0 && firstContentImage;
         if (isFirst) firstContentImage = false;
-        const loading = isFirst ? "eager" : (element.getAttribute("loading") || "lazy");
+        const loading = isFirst
+          ? "eager"
+          : element.getAttribute("loading") || "lazy";
         const decoding = element.getAttribute("decoding") || "async";
-        const fetchPriority = element.getAttribute("fetchpriority") || (isFirst ? "high" : "");
+        const fetchPriority =
+          element.getAttribute("fetchpriority") || (isFirst ? "high" : "");
 
         if (skipTransform || !info || info.webp.length === 0) {
           if (info) {
             element.setAttribute("width", String(info.width));
             element.setAttribute("height", String(info.height));
           }
-          if (element.getAttribute("loading") !== loading) element.setAttribute("loading", loading);
-          if (element.getAttribute("decoding") !== decoding) element.setAttribute("decoding", decoding);
-          if (fetchPriority && element.getAttribute("fetchpriority") !== fetchPriority) element.setAttribute("fetchpriority", fetchPriority);
+          if (element.getAttribute("loading") !== loading)
+            element.setAttribute("loading", loading);
+          if (element.getAttribute("decoding") !== decoding)
+            element.setAttribute("decoding", decoding);
+          if (
+            fetchPriority &&
+            element.getAttribute("fetchpriority") !== fetchPriority
+          )
+            element.setAttribute("fetchpriority", fetchPriority);
           return;
         }
 
-        const sizes = sidenote > 0
-          ? "(max-width: 760px) 90vw, 240px"
-          : fullwidth > 0
-            ? "(max-width: 760px) 100vw, 1280px"
-            : "(max-width: 760px) 100vw, 760px";
+        const sizes =
+          sidenote > 0
+            ? "(max-width: 760px) 90vw, 240px"
+            : fullwidth > 0
+              ? "(max-width: 760px) 100vw, 1280px"
+              : "(max-width: 760px) 100vw, 760px";
         const baseAttributes = renderedAttributes(element);
         const common = `${baseAttributes ? `${baseAttributes} ` : ""}width="${info.width}" height="${info.height}" loading="${loading}" decoding="${decoding}"${fetchPriority ? ` fetchpriority="${escapeHtmlAttr(fetchPriority)}"` : ""} data-full="${escapeHtmlAttr(src)}"`;
         const webpSrcset = srcset(info.webp);
@@ -271,12 +363,15 @@ export async function processResponsiveImages(html: string): Promise<string> {
           element.replace(picture, { html: true });
           return;
         }
-        let validUrl = false;
-        try {
-          validUrl = ["http:", "https:"].includes(new URL(src, config.site.url).protocol);
-        } catch {
-          validUrl = false;
-        }
+        const validUrl = (() => {
+          try {
+            return ["http:", "https:"].includes(
+              new URL(src, config.site.url).protocol,
+            );
+          } catch {
+            return false;
+          }
+        })();
         if (!validUrl) {
           element.replace(picture, { html: true });
           return;

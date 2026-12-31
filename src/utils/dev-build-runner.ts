@@ -1,5 +1,8 @@
 import { join } from "path";
-import { DEV_BUILD_RESULT_PREFIX, type DevBuildResultMessage } from "./dev-build-protocol.js";
+import {
+  DEV_BUILD_RESULT_PREFIX,
+  type DevBuildResultMessage,
+} from "./dev-build-protocol.js";
 
 export interface DevBuildResult {
   ok: boolean;
@@ -21,8 +24,12 @@ export interface DevBuildRunner {
   close(): Promise<void>;
 }
 
-export function createDevBuildRunner(options: DevBuildRunnerOptions): DevBuildRunner {
-  const workerPath = options.workerPath ?? join(options.rootDir, "src", "utils", "dev-build-worker.ts");
+export function createDevBuildRunner(
+  options: DevBuildRunnerOptions,
+): DevBuildRunner {
+  const workerPath =
+    options.workerPath ??
+    join(options.rootDir, "src", "utils", "dev-build-worker.ts");
 
   function spawnWorker() {
     return Bun.spawn([process.execPath, workerPath], {
@@ -37,7 +44,10 @@ export function createDevBuildRunner(options: DevBuildRunnerOptions): DevBuildRu
 
   let worker: WorkerProcess | null = null;
   let readerTask: Promise<void> | null = null;
-  let pending: { id: string; resolve: (result: DevBuildResult) => void } | null = null;
+  let pending: {
+    id: string;
+    resolve: (result: DevBuildResult) => void;
+  } | null = null;
   let sequence = 0;
   let closing = false;
   let tail: Promise<unknown> = Promise.resolve();
@@ -77,7 +87,6 @@ export function createDevBuildRunner(options: DevBuildRunnerOptions): DevBuildRu
     let buffer = "";
     readerTask = (async () => {
       const reader = proc.stdout.getReader();
-      let released = false;
       try {
         while (true) {
           const { done, value } = await reader.read();
@@ -95,37 +104,46 @@ export function createDevBuildRunner(options: DevBuildRunnerOptions): DevBuildRu
       } catch (err) {
         if (!closing) console.error("Dev build worker output error:", err);
       } finally {
-        if (!released) {
-          released = true;
-          try {
-            reader.releaseLock();
-          } catch {
-            // Stream was already released/cancelled.
-          }
+        try {
+          reader.releaseLock();
+        } catch {
+          // Stream was already released/cancelled.
         }
       }
     })();
 
-    void proc.exited.then(code => {
-      if (worker === proc) {
-        worker = null;
-        readerTask = null;
-      }
-      if (pending) {
-        settlePending({ ok: false, error: `Build worker exited (code ${code})` });
-      }
-    }).catch(() => {
-      if (worker === proc) {
-        worker = null;
-        readerTask = null;
-      }
-      if (pending) settlePending({ ok: false, error: "Build worker exited unexpectedly" });
-    });
+    void proc.exited
+      .then((code) => {
+        if (worker === proc) {
+          worker = null;
+          readerTask = null;
+        }
+        if (pending) {
+          settlePending({
+            ok: false,
+            error: `Build worker exited (code ${code})`,
+          });
+        }
+      })
+      .catch(() => {
+        if (worker === proc) {
+          worker = null;
+          readerTask = null;
+        }
+        if (pending)
+          settlePending({
+            ok: false,
+            error: "Build worker exited unexpectedly",
+          });
+      });
 
     return proc;
   }
 
-  async function writeCommand(proc: WorkerProcess, command: unknown): Promise<void> {
+  async function writeCommand(
+    proc: WorkerProcess,
+    command: unknown,
+  ): Promise<void> {
     const line = `${JSON.stringify(command)}\n`;
     await proc.stdin.write(line);
     await proc.stdin.flush();
@@ -149,7 +167,7 @@ export function createDevBuildRunner(options: DevBuildRunnerOptions): DevBuildRu
     let timeout: ReturnType<typeof setTimeout> | null = null;
     const exited = await Promise.race([
       proc.exited.then(() => true),
-      new Promise<boolean>(resolve => {
+      new Promise<boolean>((resolve) => {
         timeout = setTimeout(() => resolve(false), 2000);
       }),
     ]);
@@ -185,14 +203,17 @@ export function createDevBuildRunner(options: DevBuildRunnerOptions): DevBuildRu
     if (fresh) await stopWorker();
     const proc = ensureWorker();
     const id = String(++sequence);
-    const resultPromise = new Promise<DevBuildResult>(resolve => {
+    const resultPromise = new Promise<DevBuildResult>((resolve) => {
       pending = { id, resolve };
     });
     try {
       await writeCommand(proc, { type: "build", id });
     } catch (err) {
       if (pending?.id === id) {
-        settlePending({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        settlePending({
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
     return resultPromise;

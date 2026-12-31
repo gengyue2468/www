@@ -32,14 +32,19 @@ interface DocumentInfo {
   issues: HtmlAuditIssue[];
 }
 
-function issue(kind: HtmlAuditIssueKind, file: string, message: string): HtmlAuditIssue {
+function issue(
+  kind: HtmlAuditIssueKind,
+  file: string,
+  message: string,
+): HtmlAuditIssue {
   return { kind, file, message };
 }
 
 function routeFromFile(file: string): string {
   const normalized = file.replaceAll("\\", "/");
   if (normalized === "index.html") return "/";
-  if (normalized.endsWith("/index.html")) return `/${normalized.slice(0, -"/index.html".length)}`;
+  if (normalized.endsWith("/index.html"))
+    return `/${normalized.slice(0, -"/index.html".length)}`;
   return `/${normalized}`;
 }
 
@@ -50,7 +55,12 @@ function documentBase(route: string): string {
 
 function localPath(value: string, route: string): URL | null {
   const trimmed = value.trim();
-  if (!trimmed || trimmed.startsWith("//") || /^[a-z][a-z\d+.-]*:/i.test(trimmed)) return null;
+  if (
+    !trimmed ||
+    trimmed.startsWith("//") ||
+    /^[a-z][a-z\d+.-]*:/i.test(trimmed)
+  )
+    return null;
 
   try {
     return new URL(trimmed, `https://html-audit.invalid${documentBase(route)}`);
@@ -77,7 +87,7 @@ function findOutputFile(pathname: string, files: Set<string>): string | null {
   const candidates = cleanPath.endsWith("/")
     ? [`${cleanPath}index.html`]
     : [cleanPath, `${cleanPath}/index.html`];
-  return candidates.find(candidate => files.has(candidate)) || null;
+  return candidates.find((candidate) => files.has(candidate)) || null;
 }
 
 function inspectDocument(html: string, file: string): DocumentInfo {
@@ -89,7 +99,9 @@ function inspectDocument(html: string, file: string): DocumentInfo {
 
   const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
   if (!titleMatch || !htmlToPlainText(titleMatch[1]).trim()) {
-    issues.push(issue("missing-title", file, "document has no non-empty <title>"));
+    issues.push(
+      issue("missing-title", file, "document has no non-empty <title>"),
+    );
   }
 
   const rewriter = new HTMLRewriter();
@@ -108,18 +120,38 @@ function inspectDocument(html: string, file: string): DocumentInfo {
       if (heading) headingLevels.push(Number(heading[1]));
 
       if (tag === "img" && element.getAttribute("alt") === null) {
-        issues.push(issue("missing-image-alt", file, "<img> is missing an alt attribute"));
+        issues.push(
+          issue("missing-image-alt", file, "<img> is missing an alt attribute"),
+        );
       }
 
       if (tag === "a") {
         const href = element.getAttribute("href");
-        if (href !== null) references.push({ tag, attribute: "href", value: href, checkFragment: true });
+        if (href !== null)
+          references.push({
+            tag,
+            attribute: "href",
+            value: href,
+            checkFragment: true,
+          });
       } else if (tag === "img" || tag === "script" || tag === "iframe") {
         const src = element.getAttribute("src");
-        if (src !== null) references.push({ tag, attribute: "src", value: src, checkFragment: false });
+        if (src !== null)
+          references.push({
+            tag,
+            attribute: "src",
+            value: src,
+            checkFragment: false,
+          });
       } else if (tag === "link") {
         const href = element.getAttribute("href");
-        if (href !== null) references.push({ tag, attribute: "href", value: href, checkFragment: false });
+        if (href !== null)
+          references.push({
+            tag,
+            attribute: "href",
+            value: href,
+            checkFragment: false,
+          });
       }
     },
   });
@@ -129,20 +161,34 @@ function inspectDocument(html: string, file: string): DocumentInfo {
     const previous = headingLevels[index - 1];
     const current = headingLevels[index];
     if (previous >= 2 && current > previous + 1) {
-      issues.push(issue("heading-hierarchy", file, `heading level jumps from h${previous} to h${current}`));
+      issues.push(
+        issue(
+          "heading-hierarchy",
+          file,
+          `heading level jumps from h${previous} to h${current}`,
+        ),
+      );
     }
   }
 
   return { file, route, ids, references, issues };
 }
 
-export function auditHtmlDocument(html: string, file = "index.html"): HtmlAuditIssue[] {
+export function auditHtmlDocument(
+  html: string,
+  file = "index.html",
+): HtmlAuditIssue[] {
   return inspectDocument(html, file).issues;
 }
 
-function auditReferences(documents: DocumentInfo[], files: Set<string>): HtmlAuditIssue[] {
+function auditReferences(
+  documents: DocumentInfo[],
+  files: Set<string>,
+): HtmlAuditIssue[] {
   const issues: HtmlAuditIssue[] = [];
-  const documentsByFile = new Map(documents.map(document => [document.file, document]));
+  const documentsByFile = new Map(
+    documents.map((document) => [document.file, document]),
+  );
 
   for (const document of documents) {
     for (const reference of document.references) {
@@ -151,7 +197,13 @@ function auditReferences(documents: DocumentInfo[], files: Set<string>): HtmlAud
 
       const targetFile = findOutputFile(target.pathname, files);
       if (!targetFile) {
-        issues.push(issue("broken-local-link", document.file, `${reference.tag}[${reference.attribute}] points to missing '${reference.value}'`));
+        issues.push(
+          issue(
+            "broken-local-link",
+            document.file,
+            `${reference.tag}[${reference.attribute}] points to missing '${reference.value}'`,
+          ),
+        );
         continue;
       }
 
@@ -166,7 +218,13 @@ function auditReferences(documents: DocumentInfo[], files: Set<string>): HtmlAud
         fragment = target.hash.slice(1);
       }
       if (fragment && !targetDocument.ids.has(fragment)) {
-        issues.push(issue("broken-fragment", document.file, `${reference.tag}[href] points to missing '#${fragment}' in '${targetFile}'`));
+        issues.push(
+          issue(
+            "broken-fragment",
+            document.file,
+            `${reference.tag}[href] points to missing '#${fragment}' in '${targetFile}'`,
+          ),
+        );
       }
     }
   }
@@ -176,11 +234,14 @@ function auditReferences(documents: DocumentInfo[], files: Set<string>): HtmlAud
 
 export async function auditDist(distDir: string): Promise<HtmlAuditIssue[]> {
   const allFiles = await collectFiles(distDir);
-  const htmlFiles = allFiles.filter(file => file.endsWith(".html"));
-  const documents = await mapLimit(htmlFiles, 16, async file => {
+  const htmlFiles = allFiles.filter((file) => file.endsWith(".html"));
+  const documents = await mapLimit(htmlFiles, 16, async (file) => {
     const html = await Bun.file(join(distDir, file)).text();
     return inspectDocument(html, file);
   });
 
-  return [...documents.flatMap(document => document.issues), ...auditReferences(documents, new Set(allFiles))];
+  return [
+    ...documents.flatMap((document) => document.issues),
+    ...auditReferences(documents, new Set(allFiles)),
+  ];
 }

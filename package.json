@@ -7,8 +7,12 @@
     "build": "bun run src/index.ts",
     "dev": "bun run src/dev.ts",
     "deploy": "bash scripts/deploy.sh",
+    "format": "prettier --write \"src/**/*.ts\" \"components/**/*.ts\" \"components/**/*.css\" \"scripts/**/*.ts\" \"*.{js,json}\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"components/**/*.ts\" \"components/**/*.css\" \"scripts/**/*.ts\" \"*.{js,json}\"",
     "generate:vps-map": "bun run scripts/generate-vps-map.ts",
-    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && bun run format:check",
+    "lint:fix": "eslint . --fix && bun run format",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.components.json --noEmit",
     "test": "bun test ./tests"
   },
   "keywords": [
@@ -24,6 +28,7 @@
     "html-minifier-terser": "7.2.0",
     "katex": "0.18.4",
     "lightningcss": "1.33.0",
+    "lit": "^3.3.3",
     "markdown-it": "^14.1.0",
     "markdown-it-container": "^3.0.0",
     "markdown-it-texmath": "1.0.0",
@@ -34,11 +39,17 @@
     "uplot": "^1.6.32"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/html-minifier-terser": "7.0.2",
     "@types/markdown-it": "^14.1.2",
     "@types/node": "^20.11.0",
     "bun-types": "^1.5.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
     "jsts": "^2.12.1",
-    "typescript": "^5.3.3"
+    "prettier": "^3.10.3",
+    "typescript": "^5.3.3",
+    "typescript-eslint": "^8.79.0"
   }
 }

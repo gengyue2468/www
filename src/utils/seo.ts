@@ -27,9 +27,7 @@ export function escapeHtmlText(value: string): string {
 }
 
 export function escapeHtmlAttr(value: string): string {
-  return escapeHtmlText(value)
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+  return escapeHtmlText(value).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 export function htmlToPlainText(html: string): string {
@@ -37,14 +35,12 @@ export function htmlToPlainText(html: string): string {
     html
       .replace(/<script[\s\S]*?<\/script>/gi, " ")
       .replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<[^>]+>/g, " ")
+      .replace(/<[^>]+>/g, " "),
   );
 }
 
 export function normalizeText(text: string): string {
-  return text
-    .replace(/\s+/g, " ")
-    .trim();
+  return text.replace(/\s+/g, " ").trim();
 }
 
 function stringifyJsonLd(value: unknown): string {
@@ -54,12 +50,27 @@ function stringifyJsonLd(value: unknown): string {
     .replace(/&/g, "\\u0026");
 }
 
-export function smartTruncate(text: string, maxLength = DEFAULT_MAX_LENGTH): string {
+export function smartTruncate(
+  text: string,
+  maxLength = DEFAULT_MAX_LENGTH,
+): string {
   if (text.length <= maxLength) return text;
 
   const suffix = "...";
   const cut = text.slice(0, Math.max(0, maxLength - suffix.length));
-  const boundaryChars = ["。", "！", "？", ".", "!", "?", "，", ",", "；", ";", " "];
+  const boundaryChars = [
+    "。",
+    "！",
+    "？",
+    ".",
+    "!",
+    "?",
+    "，",
+    ",",
+    "；",
+    ";",
+    " ",
+  ];
 
   let bestCut = -1;
   for (const char of boundaryChars) {
@@ -82,7 +93,9 @@ export function buildMetaDescription(options: MetaDescriptionOptions): string {
 
   const title = normalizeText(options.title || "");
   const primary = normalizeText(options.primary || "");
-  const fallback = normalizeText(options.fallbackText || htmlToPlainText(options.fallbackHtml || ""));
+  const fallback = normalizeText(
+    options.fallbackText || htmlToPlainText(options.fallbackHtml || ""),
+  );
   const siteDescription = normalizeText(options.siteDescription || "");
 
   let description = primary || fallback || siteDescription || title;
@@ -131,7 +144,21 @@ export interface OgTagsOptions {
 }
 
 export function generateOgTags(options: OgTagsOptions): string {
-  const { title, description, url, type, siteName, tags, ogImageUrl, ogImageWidth, ogImageHeight, ogImageAlt, publishedTime, modifiedTime, authorName } = options;
+  const {
+    title,
+    description,
+    url,
+    type,
+    siteName,
+    tags,
+    ogImageUrl,
+    ogImageWidth,
+    ogImageHeight,
+    ogImageAlt,
+    publishedTime,
+    modifiedTime,
+    authorName,
+  } = options;
   const safeTitle = escapeHtmlAttr(title);
   const safeDescription = escapeHtmlAttr(description);
   const safeUrl = escapeHtmlAttr(url);
@@ -150,12 +177,23 @@ export function generateOgTags(options: OgTagsOptions): string {
   if (type === "article") {
     const pubIso = safeToISOString(publishedTime);
     const modIso = safeToISOString(modifiedTime);
-    if (pubIso) parts.push(`<meta property="article:published_time" content="${pubIso}" />`);
-    if (modIso) parts.push(`<meta property="article:modified_time" content="${modIso}" />`);
-    if (authorName) parts.push(`<meta property="article:author" content="${escapeHtmlAttr(authorName)}" />`);
+    if (pubIso)
+      parts.push(
+        `<meta property="article:published_time" content="${pubIso}" />`,
+      );
+    if (modIso)
+      parts.push(
+        `<meta property="article:modified_time" content="${modIso}" />`,
+      );
+    if (authorName)
+      parts.push(
+        `<meta property="article:author" content="${escapeHtmlAttr(authorName)}" />`,
+      );
     if (tags && tags.length > 0) {
       for (const tag of tags) {
-        parts.push(`<meta property="article:tag" content="${escapeHtmlAttr(tag)}" />`);
+        parts.push(
+          `<meta property="article:tag" content="${escapeHtmlAttr(tag)}" />`,
+        );
       }
     }
   }
@@ -163,15 +201,26 @@ export function generateOgTags(options: OgTagsOptions): string {
   if (ogImageUrl) {
     const safeOgImageUrl = escapeHtmlAttr(ogImageUrl);
     parts.push(`<meta property="og:image" content="${safeOgImageUrl}" />`);
-    if (ogImageWidth) parts.push(`<meta property="og:image:width" content="${ogImageWidth}" />`);
-    if (ogImageHeight) parts.push(`<meta property="og:image:height" content="${ogImageHeight}" />`);
-    if (ogImageAlt) parts.push(`<meta property="og:image:alt" content="${escapeHtmlAttr(ogImageAlt)}" />`);
+    if (ogImageWidth)
+      parts.push(
+        `<meta property="og:image:width" content="${ogImageWidth}" />`,
+      );
+    if (ogImageHeight)
+      parts.push(
+        `<meta property="og:image:height" content="${ogImageHeight}" />`,
+      );
+    if (ogImageAlt)
+      parts.push(
+        `<meta property="og:image:alt" content="${escapeHtmlAttr(ogImageAlt)}" />`,
+      );
     parts.push(`<meta name="twitter:image" content="${safeOgImageUrl}" />`);
   }
 
   if (tags && tags.length > 0) {
     parts.push(`<meta name="twitter:label1" content="标签" />`);
-    parts.push(`<meta name="twitter:data1" content="${escapeHtmlAttr(tags.slice(0, 3).join(", "))}" />`);
+    parts.push(
+      `<meta name="twitter:data1" content="${escapeHtmlAttr(tags.slice(0, 3).join(", "))}" />`,
+    );
   }
 
   return parts.join("\n    ");
@@ -193,19 +242,24 @@ export interface JsonLdOptions {
   breadcrumbs?: { name: string; url: string }[];
 }
 
-function buildBreadcrumbLd(breadcrumbs: { name: string; url: string }[]): Record<string, unknown> {
+function buildBreadcrumbLd(
+  breadcrumbs: { name: string; url: string }[],
+): Record<string, unknown> {
   return {
     "@type": "BreadcrumbList",
-    "itemListElement": breadcrumbs.map((crumb, i) => ({
+    itemListElement: breadcrumbs.map((crumb, i) => ({
       "@type": "ListItem",
-      "position": i + 1,
-      "name": crumb.name,
-      "item": crumb.url,
+      position: i + 1,
+      name: crumb.name,
+      item: crumb.url,
     })),
   };
 }
 
-function buildWebSiteLd(options: JsonLdOptions, baseUrl: string): Record<string, unknown> {
+function buildWebSiteLd(
+  options: JsonLdOptions,
+  baseUrl: string,
+): Record<string, unknown> {
   return {
     "@type": "WebSite",
     "@id": `${baseUrl}/#website`,
@@ -221,7 +275,10 @@ function buildWebSiteLd(options: JsonLdOptions, baseUrl: string): Record<string,
   };
 }
 
-function buildWebPageLd(options: JsonLdOptions, baseUrl: string): Record<string, unknown> {
+function buildWebPageLd(
+  options: JsonLdOptions,
+  baseUrl: string,
+): Record<string, unknown> {
   return {
     "@type": "WebPage",
     "@id": `${baseUrl}/#webpage`,
@@ -245,25 +302,38 @@ function buildHomePageJsonLd(options: JsonLdOptions, baseUrl: string): string {
   return `<script type="application/ld+json">\n${stringifyJsonLd(data)}\n</script>`;
 }
 
-function buildRegularPageJsonLd(options: JsonLdOptions, baseUrl: string): string {
+function buildRegularPageJsonLd(
+  options: JsonLdOptions,
+  baseUrl: string,
+): string {
   const data: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "WebPage",
     url: options.url,
     name: options.title,
     description: smartTruncate(options.description),
-    isPartOf: { "@type": "WebSite", name: options.siteName, url: baseUrl + "/" },
+    isPartOf: {
+      "@type": "WebSite",
+      name: options.siteName,
+      url: baseUrl + "/",
+    },
   };
 
   if (options.breadcrumbs && options.breadcrumbs.length > 0) {
-    const wrapped = { "@context": "https://schema.org", "@graph": [data, buildBreadcrumbLd(options.breadcrumbs)] };
+    const wrapped = {
+      "@context": "https://schema.org",
+      "@graph": [data, buildBreadcrumbLd(options.breadcrumbs)],
+    };
     return `<script type="application/ld+json">\n${stringifyJsonLd(wrapped)}\n</script>`;
   }
 
   return `<script type="application/ld+json">\n${stringifyJsonLd(data)}\n</script>`;
 }
 
-function buildBlogPostingJsonLd(options: JsonLdOptions, baseUrl: string): string {
+function buildBlogPostingJsonLd(
+  options: JsonLdOptions,
+  baseUrl: string,
+): string {
   const data: Record<string, unknown> = {
     "@type": "BlogPosting",
     headline: options.title,
@@ -279,14 +349,19 @@ function buildBlogPostingJsonLd(options: JsonLdOptions, baseUrl: string): string
   };
 
   data.datePublished = safeToISOString(options.date);
-  data.dateModified = safeToISOString(options.dateModified) || safeToISOString(options.date);
+  data.dateModified =
+    safeToISOString(options.dateModified) || safeToISOString(options.date);
   if (options.image) data.image = options.image;
-  if (options.tags && options.tags.length > 0) data.keywords = options.tags.join(", ");
+  if (options.tags && options.tags.length > 0)
+    data.keywords = options.tags.join(", ");
 
   return wrapWithBreadcrumbs(data, options.breadcrumbs);
 }
 
-function buildCollectionPageJsonLd(options: JsonLdOptions, baseUrl: string): string {
+function buildCollectionPageJsonLd(
+  options: JsonLdOptions,
+  baseUrl: string,
+): string {
   const data: Record<string, unknown> = {
     "@type": "CollectionPage",
     headline: options.title,
@@ -296,19 +371,31 @@ function buildCollectionPageJsonLd(options: JsonLdOptions, baseUrl: string): str
 
   if (options.numberOfItems !== undefined) {
     data.numberOfItems = options.numberOfItems;
-    data.isPartOf = { "@type": "WebSite", name: options.siteName, url: baseUrl + "/" };
+    data.isPartOf = {
+      "@type": "WebSite",
+      name: options.siteName,
+      url: baseUrl + "/",
+    };
   }
 
   data.datePublished = safeToISOString(options.date);
-  data.dateModified = safeToISOString(options.dateModified) || safeToISOString(options.date);
-  if (options.tags && options.tags.length > 0) data.keywords = options.tags.join(", ");
+  data.dateModified =
+    safeToISOString(options.dateModified) || safeToISOString(options.date);
+  if (options.tags && options.tags.length > 0)
+    data.keywords = options.tags.join(", ");
 
   return wrapWithBreadcrumbs(data, options.breadcrumbs);
 }
 
-function wrapWithBreadcrumbs(data: Record<string, unknown>, breadcrumbs?: { name: string; url: string }[]): string {
+function wrapWithBreadcrumbs(
+  data: Record<string, unknown>,
+  breadcrumbs?: { name: string; url: string }[],
+): string {
   if (breadcrumbs && breadcrumbs.length > 0) {
-    const wrapped = { "@context": "https://schema.org", "@graph": [data, buildBreadcrumbLd(breadcrumbs)] };
+    const wrapped = {
+      "@context": "https://schema.org",
+      "@graph": [data, buildBreadcrumbLd(breadcrumbs)],
+    };
     return `<script type="application/ld+json">\n${stringifyJsonLd(wrapped)}\n</script>`;
   }
   return `<script type="application/ld+json">\n${stringifyJsonLd({ "@context": "https://schema.org", ...data })}\n</script>`;

@@ -1,5 +1,10 @@
 import { renderTemplate, renderNav } from "./template.js";
-import { escapeHtmlAttr, escapeHtmlText, generateOgTags, generateJsonLd } from "./seo.js";
+import {
+  escapeHtmlAttr,
+  escapeHtmlText,
+  generateOgTags,
+  generateJsonLd,
+} from "./seo.js";
 import type { OgTagsOptions, JsonLdOptions } from "./seo.js";
 import { cleanBaseUrl } from "./url.js";
 import type { BuildHooks } from "../extensions/plugin.js";
@@ -7,7 +12,10 @@ import type { RenderedContent } from "../types.js";
 import config from "../config.js";
 import { externalLinksNewTab } from "./html.js";
 
-export type JsonLdInput = Omit<JsonLdOptions, "siteName" | "authorName" | "siteUrl">;
+export type JsonLdInput = Omit<
+  JsonLdOptions,
+  "siteName" | "authorName" | "siteUrl"
+>;
 
 export function markdownAlternateLink(path: string): string {
   if (!config.llms?.enabled) return "";
@@ -38,7 +46,7 @@ export interface RenderPageOptions {
 
 export function renderPage(
   baseLayout: string,
-  options: RenderPageOptions
+  options: RenderPageOptions,
 ): string {
   const {
     route,
@@ -67,12 +75,28 @@ export function renderPage(
 
   let analytics = "";
   if (config.umami.enabled && config.umami.scriptUrl) {
-    const scriptUrl = JSON.stringify(config.umami.scriptUrl).replaceAll("<", "\\u003c");
-    const websiteId = JSON.stringify(config.umami.websiteId).replaceAll("<", "\\u003c");
-    const allowedOrigin = JSON.stringify(config.umami.allowedOrigin).replaceAll("<", "\\u003c");
-    const domains = JSON.stringify(new URL(config.umami.allowedOrigin).hostname).replaceAll("<", "\\u003c");
-    const recorderUrl = JSON.stringify(config.umami.recorderScriptUrl).replaceAll("<", "\\u003c");
-    const release = JSON.stringify(config.umami.release).replaceAll("<", "\\u003c");
+    const scriptUrl = JSON.stringify(config.umami.scriptUrl).replaceAll(
+      "<",
+      "\\u003c",
+    );
+    const websiteId = JSON.stringify(config.umami.websiteId).replaceAll(
+      "<",
+      "\\u003c",
+    );
+    const allowedOrigin = JSON.stringify(config.umami.allowedOrigin).replaceAll(
+      "<",
+      "\\u003c",
+    );
+    const domains = JSON.stringify(
+      new URL(config.umami.allowedOrigin).hostname,
+    ).replaceAll("<", "\\u003c");
+    const recorderUrl = JSON.stringify(
+      config.umami.recorderScriptUrl,
+    ).replaceAll("<", "\\u003c");
+    const release = JSON.stringify(config.umami.release).replaceAll(
+      "<",
+      "\\u003c",
+    );
     analytics = `<script>
   (() => {
     if (window.location.origin !== ${allowedOrigin}) return;
@@ -84,13 +108,17 @@ export function renderPage(
       ${config.umami.errorTracking ? 'script.dataset.errors = "true";' : ""}
       ${config.umami.performance ? 'script.dataset.performance = "true";' : ""}
       ${config.umami.errorTracking && config.umami.release ? `script.dataset.release = ${release};` : ""}
-      ${config.umami.recorderScriptUrl ? `script.addEventListener("load", () => {
+      ${
+        config.umami.recorderScriptUrl
+          ? `script.addEventListener("load", () => {
         const recorder = document.createElement("script");
         recorder.src = ${recorderUrl};
         recorder.dataset.websiteId = ${websiteId};
         recorder.async = true;
         document.head.appendChild(recorder);
-      }, { once: true });` : ""}
+      }, { once: true });`
+          : ""
+      }
       script.async = true;
       document.head.appendChild(script);
     };
@@ -105,14 +133,22 @@ export function renderPage(
   }
 
   const stylesheetHrefs = [stylesheetHref];
-  if (commentsStylesheetHref && /<isso-comments\b|class=["'][^"']*\bpost-comments\b/i.test(content)) {
+  if (
+    commentsStylesheetHref &&
+    /<isso-comments\b|class=["'][^"']*\bpost-comments\b/i.test(content)
+  ) {
     stylesheetHrefs.push(commentsStylesheetHref);
   }
-  if (pagesStylesheetHref && /<(?:memos-feed|vps-page|status-page|smokeping-page|track-page|dev-page)\b/i.test(content)) {
+  if (
+    pagesStylesheetHref &&
+    /<(?:memos-feed|vps-page|status-page|smokeping-page|track-page|dev-page)\b/i.test(
+      content,
+    )
+  ) {
     stylesheetHrefs.push(pagesStylesheetHref);
   }
   const stylesheetLinks = stylesheetHrefs
-    .map(href => `<link rel="stylesheet" href="${escapeHtmlAttr(href)}" />`)
+    .map((href) => `<link rel="stylesheet" href="${escapeHtmlAttr(href)}" />`)
     .join("\n    ");
 
   const baseData = {
@@ -127,7 +163,9 @@ export function renderPage(
     nav: renderNav(config.nav, route),
     scripts,
     analytics,
-    footerLlms: config.llms?.enabled ? ' | <a href="/llms.txt">llms.txt</a>' : '',
+    footerLlms: config.llms?.enabled
+      ? ' | <a href="/llms.txt">llms.txt</a>'
+      : "",
     canonicalUrl: escapeHtmlAttr(pageUrl),
     keywords,
     robotsMeta,
@@ -149,7 +187,10 @@ export function renderPage(
     headLinks,
   };
 
-  return externalLinksNewTab(renderTemplate(baseLayout, baseData), config.site.url);
+  return externalLinksNewTab(
+    renderTemplate(baseLayout, baseData),
+    config.site.url,
+  );
 }
 
 type HookType = "page" | "post";
@@ -164,27 +205,35 @@ export async function applyHooks(
   type: HookType,
   slug: string,
   frontmatter: Record<string, unknown>,
-  html: string
+  html: string,
 ): Promise<HookContent> {
   if (!hooks) return { frontmatter, html };
 
-  const hookFn = type === "page" ? hooks.beforeRenderPage : hooks.beforeRenderPost;
+  const hookFn =
+    type === "page" ? hooks.beforeRenderPage : hooks.beforeRenderPost;
   if (!hookFn) return { frontmatter, html };
 
-  const content: RenderedContent = { frontmatter: frontmatter as RenderedContent["frontmatter"], html };
+  const content: RenderedContent = {
+    frontmatter: frontmatter as RenderedContent["frontmatter"],
+    html,
+  };
   const result = await hookFn(slug, content);
-  return { frontmatter: result.frontmatter as Record<string, unknown>, html: result.html };
+  return {
+    frontmatter: result.frontmatter as Record<string, unknown>,
+    html: result.html,
+  };
 }
 
 export async function applyAfterHooks(
   hooks: BuildHooks | undefined,
   type: HookType,
   slug: string,
-  html: string
+  html: string,
 ): Promise<string> {
   if (!hooks) return html;
 
-  const hookFn = type === "page" ? hooks.afterRenderPage : hooks.afterRenderPost;
+  const hookFn =
+    type === "page" ? hooks.afterRenderPage : hooks.afterRenderPost;
   if (!hookFn) return html;
 
   return hookFn(slug, html);

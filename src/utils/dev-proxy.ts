@@ -112,7 +112,8 @@ function hasControlCharacters(value: string): boolean {
 }
 
 function validateUpstream(value: unknown, label: string): string {
-  if (typeof value !== "string" || value.trim() === "") fail(`${label} must be a non-empty URL`);
+  if (typeof value !== "string" || value.trim() === "")
+    fail(`${label} must be a non-empty URL`);
   let parsed: URL;
   try {
     parsed = new URL(value);
@@ -122,8 +123,10 @@ function validateUpstream(value: unknown, label: string): string {
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     fail(`${label} must use http:// or https://: ${value}`);
   }
-  if (parsed.username || parsed.password) fail(`${label} must not contain credentials`);
-  if (parsed.search || parsed.hash) fail(`${label} must not contain a query string or fragment`);
+  if (parsed.username || parsed.password)
+    fail(`${label} must not contain credentials`);
+  if (parsed.search || parsed.hash)
+    fail(`${label} must not contain a query string or fragment`);
   return parsed.href.replace(/\/+$/, "");
 }
 
@@ -131,11 +134,15 @@ function validatePrefix(value: unknown, label: string): string {
   if (typeof value !== "string" || !value.startsWith("/")) {
     fail(`${label} must be an absolute path starting with "/"`);
   }
-  if (value.includes("\\") || /[?#]/.test(value) || hasControlCharacters(value)) {
+  if (
+    value.includes("\\") ||
+    /[?#]/.test(value) ||
+    hasControlCharacters(value)
+  ) {
     fail(`${label} contains forbidden characters`);
   }
   const segments = value.split("/").filter(Boolean);
-  if (segments.some(segment => segment === "." || segment === "..")) {
+  if (segments.some((segment) => segment === "." || segment === "..")) {
     fail(`${label} must not contain "." or ".." segments`);
   }
   const trimmed = value.replace(/\/+$/, "");
@@ -146,12 +153,16 @@ function validateRoutePath(value: unknown, label: string): string {
   if (typeof value !== "string" || !value.startsWith("/")) {
     fail(`${label} must be an absolute path starting with "/"`);
   }
-  if (value.includes("\\") || /[?#]/.test(value) || hasControlCharacters(value)) {
+  if (
+    value.includes("\\") ||
+    /[?#]/.test(value) ||
+    hasControlCharacters(value)
+  ) {
     fail(`${label} contains forbidden characters`);
   }
   const trailingSlash = value.length > 1 && value.endsWith("/");
   const segments = value.split("/").filter(Boolean);
-  if (segments.some(segment => segment === "." || segment === "..")) {
+  if (segments.some((segment) => segment === "." || segment === "..")) {
     fail(`${label} must not contain "." or ".." segments`);
   }
   if (segments.length === 0) return "/";
@@ -167,7 +178,8 @@ function compileMethods(value: unknown, label: string): Set<string> {
   for (const entry of value) {
     if (typeof entry !== "string") fail(`${label} must contain strings`);
     const method = entry.trim().toUpperCase();
-    if (!METHOD_RE.test(method)) fail(`${label} contains invalid HTTP method ${JSON.stringify(entry)}`);
+    if (!METHOD_RE.test(method))
+      fail(`${label} contains invalid HTTP method ${JSON.stringify(entry)}`);
     methods.add(method);
   }
   return methods;
@@ -191,12 +203,17 @@ function compileHeaderList(value: unknown, label: string): string[] {
   return headers;
 }
 
-function compileHeaderRecord(value: unknown, label: string): Array<[string, string]> {
+function compileHeaderRecord(
+  value: unknown,
+  label: string,
+): Array<[string, string]> {
   if (value === undefined) return [];
-  if (!isRecord(value)) fail(`${label} must be an object of header names to values`);
+  if (!isRecord(value))
+    fail(`${label} must be an object of header names to values`);
   const headers: Array<[string, string]> = [];
   for (const [name, rawValue] of Object.entries(value)) {
-    if (!HEADER_NAME_RE.test(name)) fail(`${label} contains invalid header name ${JSON.stringify(name)}`);
+    if (!HEADER_NAME_RE.test(name))
+      fail(`${label} contains invalid header name ${JSON.stringify(name)}`);
     if (typeof rawValue !== "string" || /[\r\n\0]/.test(rawValue)) {
       fail(`${label}.${name} must be a string without line breaks or NUL`);
     }
@@ -205,11 +222,20 @@ function compileHeaderRecord(value: unknown, label: string): Array<[string, stri
   return headers;
 }
 
-function compileErrorResponse(value: unknown, label: string): DevProxyErrorResponse {
-  if (value === undefined) return { status: 502, body: { error: "Upstream API unavailable" } };
+function compileErrorResponse(
+  value: unknown,
+  label: string,
+): DevProxyErrorResponse {
+  if (value === undefined)
+    return { status: 502, body: { error: "Upstream API unavailable" } };
   if (!isRecord(value)) fail(`${label} must be an object with status and body`);
   const status = value.status;
-  if (typeof status !== "number" || !Number.isInteger(status) || status < 400 || status > 599) {
+  if (
+    typeof status !== "number" ||
+    !Number.isInteger(status) ||
+    status < 400 ||
+    status > 599
+  ) {
     fail(`${label}.status must be an integer HTTP error status`);
   }
   return { status, body: value.body };
@@ -223,7 +249,8 @@ function optionalBoolean(value: unknown, label: string): boolean {
 
 function compileRedirect(value: unknown, label: string): DevProxyRedirect {
   if (value === undefined) return "follow";
-  if (value === "follow" || value === "manual" || value === "error") return value;
+  if (value === "follow" || value === "manual" || value === "error")
+    return value;
   fail(`${label} must be "follow", "manual", or "error"`);
 }
 
@@ -253,18 +280,23 @@ function compileRule(
 
   let defaultContentType: string | undefined;
   if (value.defaultContentType !== undefined) {
-    if (typeof value.defaultContentType !== "string" || /[\r\n\0]/.test(value.defaultContentType)) {
+    if (
+      typeof value.defaultContentType !== "string" ||
+      /[\r\n\0]/.test(value.defaultContentType)
+    ) {
       fail(`${label}.defaultContentType must be a valid header value`);
     }
     defaultContentType = value.defaultContentType;
   }
 
-  const upstream = value.upstream === undefined
-    ? defaultUpstream
-    : validateUpstream(value.upstream, `${label}.upstream`);
-  const stripPrefix = value.stripPrefix === undefined
-    ? defaultStripPrefix
-    : validatePrefix(value.stripPrefix, `${label}.stripPrefix`);
+  const upstream =
+    value.upstream === undefined
+      ? defaultUpstream
+      : validateUpstream(value.upstream, `${label}.upstream`);
+  const stripPrefix =
+    value.stripPrefix === undefined
+      ? defaultStripPrefix
+      : validatePrefix(value.stripPrefix, `${label}.stripPrefix`);
 
   return {
     ...(name !== undefined ? { name } : {}),
@@ -273,26 +305,47 @@ function compileRule(
     path,
     upstream,
     stripPrefix,
-    forwardRequestHeaders: compileHeaderList(value.forwardRequestHeaders, `${label}.forwardRequestHeaders`),
-    forwardResponseHeaders: compileHeaderList(value.forwardResponseHeaders, `${label}.forwardResponseHeaders`),
+    forwardRequestHeaders: compileHeaderList(
+      value.forwardRequestHeaders,
+      `${label}.forwardRequestHeaders`,
+    ),
+    forwardResponseHeaders: compileHeaderList(
+      value.forwardResponseHeaders,
+      `${label}.forwardResponseHeaders`,
+    ),
     ...(defaultContentType !== undefined ? { defaultContentType } : {}),
-    responseHeaders: compileHeaderRecord(value.responseHeaders, `${label}.responseHeaders`),
-    forwardSetCookie: optionalBoolean(value.forwardSetCookie, `${label}.forwardSetCookie`),
+    responseHeaders: compileHeaderRecord(
+      value.responseHeaders,
+      `${label}.responseHeaders`,
+    ),
+    forwardSetCookie: optionalBoolean(
+      value.forwardSetCookie,
+      `${label}.forwardSetCookie`,
+    ),
     forwardBody: optionalBoolean(value.forwardBody, `${label}.forwardBody`),
     redirect: compileRedirect(value.redirect, `${label}.redirect`),
-    disableTimeout: optionalBoolean(value.disableTimeout, `${label}.disableTimeout`),
-    errorResponse: compileErrorResponse(value.errorResponse, `${label}.errorResponse`),
+    disableTimeout: optionalBoolean(
+      value.disableTimeout,
+      `${label}.disableTimeout`,
+    ),
+    errorResponse: compileErrorResponse(
+      value.errorResponse,
+      `${label}.errorResponse`,
+    ),
   };
 }
 
 function compileConfig(value: unknown): CompiledConfig {
   if (!isRecord(value)) fail("expected a config object");
   const upstream = validateUpstream(value.upstream, "upstream");
-  const stripPrefix = value.stripPrefix === undefined
-    ? "/api"
-    : validatePrefix(value.stripPrefix, "stripPrefix");
+  const stripPrefix =
+    value.stripPrefix === undefined
+      ? "/api"
+      : validatePrefix(value.stripPrefix, "stripPrefix");
   if (!Array.isArray(value.rules)) fail("rules must be an array");
-  const rules = value.rules.map((rule, index) => compileRule(rule, index, upstream, stripPrefix));
+  const rules = value.rules.map((rule, index) =>
+    compileRule(rule, index, upstream, stripPrefix),
+  );
   return { upstream, rules };
 }
 
@@ -300,7 +353,9 @@ function compileConfig(value: unknown): CompiledConfig {
  * Decode and normalize a request pathname without ever allowing a path segment
  * to become "." / ".." after decoding (including double-encoded traversal).
  */
-export function normalizeProxyRequestPath(rawPathname: string): NormalizedProxyPath | null {
+export function normalizeProxyRequestPath(
+  rawPathname: string,
+): NormalizedProxyPath | null {
   if (!rawPathname.startsWith("/")) return null;
   const segments: string[] = [];
   for (const rawSegment of rawPathname.split("/")) {
@@ -312,14 +367,20 @@ export function normalizeProxyRequestPath(rawPathname: string): NormalizedProxyP
     }
     if (decoded === "") continue;
     if (decoded === "." || decoded === "..") return null;
-    if (decoded.includes("\0") || decoded.includes("/") || decoded.includes("\\")) return null;
+    if (
+      decoded.includes("\0") ||
+      decoded.includes("/") ||
+      decoded.includes("\\")
+    )
+      return null;
     if (hasControlCharacters(decoded)) return null;
     // Reject leftover percent-encoded bytes (e.g. %252e%252e) so a second
     // decoding pass upstream cannot turn them into traversal or separators.
     if (/%[0-9a-fA-F]{2}/.test(decoded)) return null;
     segments.push(decoded);
   }
-  if (segments.length === 0) return { pathname: "/", segments, trailingSlash: false };
+  if (segments.length === 0)
+    return { pathname: "/", segments, trailingSlash: false };
   const trailingSlash = rawPathname.endsWith("/");
   return {
     pathname: "/" + segments.join("/") + (trailingSlash ? "/" : ""),
@@ -328,24 +389,45 @@ export function normalizeProxyRequestPath(rawPathname: string): NormalizedProxyP
   };
 }
 
-function encodePathSegments(segments: readonly string[], trailingSlash: boolean): string {
+function encodePathSegments(
+  segments: readonly string[],
+  trailingSlash: boolean,
+): string {
   if (segments.length === 0) return "/";
-  return "/" + segments.map(segment => encodeURIComponent(segment)).join("/") + (trailingSlash ? "/" : "");
+  return (
+    "/" +
+    segments.map((segment) => encodeURIComponent(segment)).join("/") +
+    (trailingSlash ? "/" : "")
+  );
 }
 
-function buildUpstreamPath(normalized: NormalizedProxyPath, stripPrefix: string): string {
-  const prefixSegments = stripPrefix === "/" ? [] : stripPrefix.split("/").filter(Boolean);
-  const hasPrefix = prefixSegments.length === 0 || prefixSegments.every(
-    (segment, index) => normalized.segments[index] === segment,
-  );
-  const stripped = hasPrefix ? normalized.segments.slice(prefixSegments.length) : normalized.segments;
+function buildUpstreamPath(
+  normalized: NormalizedProxyPath,
+  stripPrefix: string,
+): string {
+  const prefixSegments =
+    stripPrefix === "/" ? [] : stripPrefix.split("/").filter(Boolean);
+  const hasPrefix =
+    prefixSegments.length === 0 ||
+    prefixSegments.every(
+      (segment, index) => normalized.segments[index] === segment,
+    );
+  const stripped = hasPrefix
+    ? normalized.segments.slice(prefixSegments.length)
+    : normalized.segments;
   const trailingSlash = stripped.length > 0 && normalized.trailingSlash;
   return encodePathSegments(stripped, trailingSlash);
 }
 
-function matchesRule(rule: CompiledRule, method: string, pathname: string): boolean {
+function matchesRule(
+  rule: CompiledRule,
+  method: string,
+  pathname: string,
+): boolean {
   if (!rule.methods.has(method.toUpperCase())) return false;
-  return rule.match === "exact" ? pathname === rule.path : pathname.startsWith(rule.path);
+  return rule.match === "exact"
+    ? pathname === rule.path
+    : pathname.startsWith(rule.path);
 }
 
 function errorResponse(rule: CompiledRule): Response {
@@ -357,12 +439,18 @@ function errorResponse(rule: CompiledRule): Response {
   return Response.json(body, { status: rule.errorResponse.status, headers });
 }
 
-async function loadRawConfig(configPath: string, sequence: number): Promise<unknown> {
+async function loadRawConfig(
+  configPath: string,
+  sequence: number,
+): Promise<unknown> {
   if (configPath.toLowerCase().endsWith(".json")) {
     return JSON.parse(await Bun.file(configPath).text()) as unknown;
   }
   const moduleUrl = `${pathToFileURL(configPath).href}?dev-proxy-reload=${Date.now()}-${sequence}`;
-  const module = await import(moduleUrl) as { default?: unknown; devProxyConfig?: unknown };
+  const module = (await import(moduleUrl)) as {
+    default?: unknown;
+    devProxyConfig?: unknown;
+  };
   return module.default ?? module.devProxyConfig;
 }
 
@@ -391,9 +479,14 @@ export function createDevProxy(configPath: string): DevProxy {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (initial) {
-        throw new Error(`Failed to load dev proxy config ${absoluteConfigPath}: ${message}`);
+        throw new Error(
+          `Failed to load dev proxy config ${absoluteConfigPath}: ${message}`,
+          { cause: err },
+        );
       }
-      console.error(`✗ Failed to reload dev proxy config (${absoluteConfigPath}); keeping previous rules: ${message}`);
+      console.error(
+        `✗ Failed to reload dev proxy config (${absoluteConfigPath}); keeping previous rules: ${message}`,
+      );
       return false;
     }
   }
@@ -404,7 +497,7 @@ export function createDevProxy(configPath: string): DevProxy {
       return loading;
     }
     loading = (async () => {
-      let ok = false;
+      let ok: boolean;
       let first = initial;
       do {
         reloadQueued = false;
@@ -412,7 +505,9 @@ export function createDevProxy(configPath: string): DevProxy {
         first = false;
       } while (reloadQueued);
       return ok;
-    })().finally(() => { loading = null; });
+    })().finally(() => {
+      loading = null;
+    });
     return loading;
   }
 
@@ -425,20 +520,28 @@ export function createDevProxy(configPath: string): DevProxy {
     const normalized = normalizeProxyRequestPath(url.pathname);
     if (!normalized) {
       if (decodedPathname === "/api" || decodedPathname.startsWith("/api/")) {
-        return new Response("Bad Request", { status: 400, headers: { "Cache-Control": "no-store" } });
+        return new Response("Bad Request", {
+          status: 400,
+          headers: { "Cache-Control": "no-store" },
+        });
       }
       return null;
     }
 
     const config = compiled;
     if (!config) {
-      return Response.json({ error: "Dev proxy unavailable" }, {
-        status: 502,
-        headers: { "Cache-Control": "no-store" },
-      });
+      return Response.json(
+        { error: "Dev proxy unavailable" },
+        {
+          status: 502,
+          headers: { "Cache-Control": "no-store" },
+        },
+      );
     }
 
-    const rule = config.rules.find(candidate => matchesRule(candidate, req.method, normalized.pathname));
+    const rule = config.rules.find((candidate) =>
+      matchesRule(candidate, req.method, normalized.pathname),
+    );
     if (!rule) return null;
 
     if (rule.disableTimeout) server.timeout(req, 0);
@@ -479,7 +582,10 @@ export function createDevProxy(configPath: string): DevProxy {
       }
       responseHeaders.set("Cache-Control", "no-store");
 
-      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: responseHeaders,
+      });
     } catch {
       return errorResponse(rule);
     }

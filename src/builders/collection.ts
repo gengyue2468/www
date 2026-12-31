@@ -8,16 +8,47 @@ import { formatDate } from "../utils/date.js";
 import { addSidenoteConnector } from "../extensions/sidenotes.js";
 import { generateIssoCommentsHTML } from "../extensions/comments.js";
 import { hasMathHtml, mathStylesheet } from "../extensions/math.js";
-import { renderPage, applyHooks, applyAfterHooks, markdownAlternateLink } from "../utils/page-render.js";
-import { injectWebComponentScripts, type BuildHooks } from "../extensions/plugin.js";
-import { buildMetaDescription, escapeHtmlText, generateKeywords, htmlToPlainText, normalizeText } from "../utils/seo.js";
+import {
+  renderPage,
+  applyHooks,
+  applyAfterHooks,
+  markdownAlternateLink,
+} from "../utils/page-render.js";
+import {
+  injectWebComponentScripts,
+  type BuildHooks,
+} from "../extensions/plugin.js";
+import {
+  buildMetaDescription,
+  escapeHtmlText,
+  generateKeywords,
+  htmlToPlainText,
+  normalizeText,
+} from "../utils/seo.js";
 import { assertSafePathSegment, joinUrlPath } from "../utils/url.js";
 import { renderPageActions } from "../extensions/post-actions.js";
-import { buildTagIndex, getTagDefinition, sortPostsByDate, validatePostTags, type TagGroup } from "../utils/tags.js";
+import {
+  buildTagIndex,
+  getTagDefinition,
+  sortPostsByDate,
+  validatePostTags,
+  type TagGroup,
+} from "../utils/tags.js";
 import type { TagName } from "../taxonomy.js";
-import { AppError, ErrorCode, isENOENT, errorReporter } from "../utils/errors.js";
+import {
+  AppError,
+  ErrorCode,
+  isENOENT,
+  errorReporter,
+} from "../utils/errors.js";
 import config from "../config.js";
-import type { AssetManifest, CollectionConfig, CollectionMarkdownPage, CollectionOutput, Post } from "../types.js";
+import type {
+  AssetManifest,
+  CollectionConfig,
+  CollectionMarkdownPage,
+  CollectionOutput,
+  Post,
+} from "../types.js";
 import { generateTableOfContents } from "../utils/markdown.js";
 
 interface PostWithContent extends Post {
@@ -35,19 +66,29 @@ function capitalize(s: string): string {
 }
 
 function escapeMarkdown(value: string): string {
-  return value.replace(/[\\`*_{}\[\]()<>!#]/g, "\\$&");
+  return value.replace(/[\\`*_{}[\]()<>!#]/g, "\\$&");
 }
 
 function markdownDescription(value: string, limit = 160): string {
   const chars = Array.from(normalizeText(value));
-  return escapeMarkdown(chars.length > limit ? `${chars.slice(0, limit - 1).join("").trimEnd()}…` : chars.join(""));
+  return escapeMarkdown(
+    chars.length > limit
+      ? `${chars
+          .slice(0, limit - 1)
+          .join("")
+          .trimEnd()}…`
+      : chars.join(""),
+  );
 }
 
 function markdownFrontMatter(title: string, description: string): string {
   return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n`;
 }
 
-function generatePostsMarkdown(posts: PostWithContent[], urlPrefix: string): string {
+function generatePostsMarkdown(
+  posts: PostWithContent[],
+  urlPrefix: string,
+): string {
   const postsByYear = new Map<string, PostWithContent[]>();
   for (const post of sortPostsByDate(posts)) {
     const year = post.date ? post.date.slice(0, 4) : "";
@@ -68,12 +109,16 @@ function generatePostsMarkdown(posts: PostWithContent[], urlPrefix: string): str
         post.date ? `日期：${post.date}` : "",
         post.updated ? `更新：${post.updated}` : "",
         post.tags.length ? `主题：${post.tags.join(" / ")}` : "",
-      ].filter(Boolean).join("；");
+      ]
+        .filter(Boolean)
+        .join("；");
       const source = post.summary || post.excerpt || htmlToPlainText(post.html);
       const description = source ? markdownDescription(source) : "";
       const detail = [metadata, description].filter(Boolean).join("。");
       const href = `${joinUrlPath(urlPrefix, post.slug)}.md`;
-      parts.push(`- [${escapeMarkdown(post.title)}](${href})${detail ? `：${detail}` : ""}`);
+      parts.push(
+        `- [${escapeMarkdown(post.title)}](${href})${detail ? `：${detail}` : ""}`,
+      );
     }
     parts.push("");
   }
@@ -99,11 +144,15 @@ function buildTagsIndexMarkdown(
   tagIndex: TagGroup<PostWithContent>[],
 ): string {
   const title = "Tags";
-  const lines = tagIndex.map(({ name, slug, count, description: tagDescription }) => {
-    const href = `${joinUrlPath(urlPrefix, "tag", slug)}.md`;
-    const suffix = tagDescription ? `。${markdownDescription(tagDescription)}` : "";
-    return `- [${escapeMarkdown(name)}](${href})：${count} 篇文章${suffix}`;
-  });
+  const lines = tagIndex.map(
+    ({ name, slug, count, description: tagDescription }) => {
+      const href = `${joinUrlPath(urlPrefix, "tag", slug)}.md`;
+      const suffix = tagDescription
+        ? `。${markdownDescription(tagDescription)}`
+        : "";
+      return `- [${escapeMarkdown(name)}](${href})：${count} 篇文章${suffix}`;
+    },
+  );
   return `${markdownFrontMatter(title, description)}# ${title}\n\n共 ${tagIndex.length} 个标签，${posts.length} 篇文章。\n\n${lines.join("\n")}\n`;
 }
 
@@ -131,28 +180,42 @@ function getCollectionDefaults(coll: CollectionConfig) {
   };
 }
 
-function generateTagsHTML(tags: readonly TagGroup<Post>[], urlPrefix: string): string {
+function generateTagsHTML(
+  tags: readonly TagGroup<Post>[],
+  urlPrefix: string,
+): string {
   const parts: string[] = ['<div class="tags-list">'];
   for (const { name, slug, count } of tags) {
     const size = Math.min(3, Math.max(1, Math.ceil(count / 2)));
-    parts.push(`<a href="${joinUrlPath(urlPrefix, "tag", slug)}" class="tag tag-size-${size}" data-count="${count}">#${escapeHtmlText(name)} <span class="tag-count">(${count})</span></a>`);
+    parts.push(
+      `<a href="${joinUrlPath(urlPrefix, "tag", slug)}" class="tag tag-size-${size}" data-count="${count}">#${escapeHtmlText(name)} <span class="tag-count">(${count})</span></a>`,
+    );
   }
   parts.push("</div>");
   return parts.join("");
 }
 
-function generatePostTagsHTML(tags: readonly TagName[], urlPrefix: string): string {
+function generatePostTagsHTML(
+  tags: readonly TagName[],
+  urlPrefix: string,
+): string {
   if (!tags || tags.length === 0) return "";
   const parts: string[] = ['<div class="post-tags">'];
   for (const tag of tags) {
     const { slug } = getTagDefinition(tag);
-    parts.push(`<a href="${joinUrlPath(urlPrefix, "tag", slug)}" class="tag">#${escapeHtmlText(tag)}</a>`);
+    parts.push(
+      `<a href="${joinUrlPath(urlPrefix, "tag", slug)}" class="tag">#${escapeHtmlText(tag)}</a>`,
+    );
   }
   parts.push("</div>");
   return parts.join("");
 }
 
-function generatePostNavigationHTML(prevPost: PostWithContent | null, nextPost: PostWithContent | null, urlPrefix: string): string {
+function generatePostNavigationHTML(
+  prevPost: PostWithContent | null,
+  nextPost: PostWithContent | null,
+  urlPrefix: string,
+): string {
   if (!prevPost && !nextPost) return "";
   const previous = prevPost
     ? `<a class="post-nav-link post-nav-previous" href="${postPath(urlPrefix, prevPost.slug)}"><span>上一篇</span><strong>${escapeHtmlText(prevPost.title)}</strong></a>`
@@ -163,7 +226,11 @@ function generatePostNavigationHTML(prevPost: PostWithContent | null, nextPost: 
   return `<nav class="post-nav" aria-label="文章导航">${previous}${next}</nav>`;
 }
 
-function generatePostsListHTML(posts: Post[], urlPrefix: string, actionsHtml = ""): string {
+function generatePostsListHTML(
+  posts: Post[],
+  urlPrefix: string,
+  actionsHtml = "",
+): string {
   if (posts.length === 0) return "<p>No posts found.</p>";
 
   const postsByYear: Record<string, Post[]> = {};
@@ -184,7 +251,9 @@ function generatePostsListHTML(posts: Post[], urlPrefix: string, actionsHtml = "
     const yearPosts = postsByYear[year];
     if (year) {
       if (headerActions) {
-        parts.push(`<div class="collection-year-header"><h3>${escapeHtmlText(year)}</h3>${headerActions}</div>`);
+        parts.push(
+          `<div class="collection-year-header"><h3>${escapeHtmlText(year)}</h3>${headerActions}</div>`,
+        );
         headerActions = "";
       } else {
         parts.push(`<h3>${escapeHtmlText(year)}</h3>`);
@@ -193,9 +262,13 @@ function generatePostsListHTML(posts: Post[], urlPrefix: string, actionsHtml = "
     parts.push('<ul class="posts-list">');
     for (const post of yearPosts) {
       parts.push(`<li class="post-item">`);
-      parts.push(`<a href="${postPath(urlPrefix, post.slug)}">${escapeHtmlText(post.title)}</a>`);
+      parts.push(
+        `<a href="${postPath(urlPrefix, post.slug)}">${escapeHtmlText(post.title)}</a>`,
+      );
       if (post.date) {
-        parts.push(` <span class="post-date-inline">${formatDate(post.date)}</span>`);
+        parts.push(
+          ` <span class="post-date-inline">${formatDate(post.date)}</span>`,
+        );
       }
       parts.push("</li>");
     }
@@ -205,9 +278,7 @@ function generatePostsListHTML(posts: Post[], urlPrefix: string, actionsHtml = "
   return parts.join("");
 }
 
-async function loadPostsFromDir(
-  srcDir: string
-): Promise<PostWithContent[]> {
+async function loadPostsFromDir(srcDir: string): Promise<PostWithContent[]> {
   const posts: PostWithContent[] = [];
 
   let files: Dirent[];
@@ -215,14 +286,22 @@ async function loadPostsFromDir(
     files = await readdir(srcDir, { withFileTypes: true });
   } catch (err) {
     if (isENOENT(err)) {
-      throw new AppError(`Content directory not found: ${srcDir}`, ErrorCode.FILE_NOT_FOUND, { dir: srcDir });
+      throw new AppError(
+        `Content directory not found: ${srcDir}`,
+        ErrorCode.FILE_NOT_FOUND,
+        { dir: srcDir },
+      );
     }
     throw AppError.fromError(err, ErrorCode.FILE_READ_ERROR, { dir: srcDir });
   }
 
-  const mdFiles = files.filter(file => {
+  const mdFiles = files.filter((file) => {
     if (file.isSymbolicLink()) {
-      throw new AppError(`Symbolic links are not allowed in content directories: ${join(srcDir, file.name)}`, ErrorCode.FILE_READ_ERROR, { dir: srcDir, file: file.name });
+      throw new AppError(
+        `Symbolic links are not allowed in content directories: ${join(srcDir, file.name)}`,
+        ErrorCode.FILE_READ_ERROR,
+        { dir: srcDir, file: file.name },
+      );
     }
     return file.isFile() && extname(file.name) === ".md";
   });
@@ -234,7 +313,10 @@ async function loadPostsFromDir(
     try {
       assertSafePathSegment(slug, `Post slug '${slug}'`);
     } catch (err) {
-      throw new AppError((err as Error).message, ErrorCode.CONFIG_ERROR, { filePath, slug });
+      throw new AppError((err as Error).message, ErrorCode.CONFIG_ERROR, {
+        filePath,
+        slug,
+      });
     }
     const { frontmatter, html } = await renderMarkdown(filePath);
 
@@ -258,7 +340,10 @@ async function loadPostsFromDir(
   return sortPostsByDate(posts);
 }
 
-function buildCollectionEditorialHTML(mainHtml: string, tagsHtml: string): string {
+function buildCollectionEditorialHTML(
+  mainHtml: string,
+  tagsHtml: string,
+): string {
   return `<div class="ui-editorial"><div class="ui-editorial-main collection-main">${mainHtml}</div><aside class="ui-editorial-aside ui-editorial-aside--sticky collection-tags-aside" aria-label="Tags"><h2 class="collection-tags-heading">Tags</h2>${tagsHtml}</aside></div>`;
 }
 
@@ -269,20 +354,28 @@ async function buildCollectionIndex(
   baseLayout: string,
   indexLayout: string,
   assets: AssetManifest,
-  year?: number
+  year?: number,
 ): Promise<{ output: string; markdownPage: CollectionMarkdownPage }> {
   const markdownPath = `/${urlPrefix}.md`;
-  const actions = renderPageActions({ pagePath: `/${urlPrefix}`, markdownPath });
-  const postsListHtml = posts.length > 0
-    ? generatePostsListHTML(posts, urlPrefix, actions)
-    : `${actions}<p>No posts yet.</p>`;
-  const tagsHtml = coll.tags ? generateTagsHTML(buildTagIndex(posts), urlPrefix) : "";
-  const bodyHtml = coll.tags ? buildCollectionEditorialHTML(postsListHtml, tagsHtml) : postsListHtml;
+  const actions = renderPageActions({
+    pagePath: `/${urlPrefix}`,
+    markdownPath,
+  });
+  const postsListHtml =
+    posts.length > 0
+      ? generatePostsListHTML(posts, urlPrefix, actions)
+      : `${actions}<p>No posts yet.</p>`;
+  const tagsHtml = coll.tags
+    ? generateTagsHTML(buildTagIndex(posts), urlPrefix)
+    : "";
+  const bodyHtml = coll.tags
+    ? buildCollectionEditorialHTML(postsListHtml, tagsHtml)
+    : postsListHtml;
 
-  const contentData = { 
-    title: capitalize(coll.name), 
+  const contentData = {
+    title: capitalize(coll.name),
     actions: "",
-    postsList: bodyHtml 
+    postsList: bodyHtml,
   };
   const renderedContent = renderTemplate(indexLayout, contentData);
 
@@ -303,19 +396,19 @@ async function buildCollectionIndex(
     commentsStylesheetHref: assets.commentsStylesheetHref,
     pagesStylesheetHref: assets.pagesStylesheetHref,
     fontStylesheetHref: assets.fontStylesheetHref,
-    ogTags: { 
-      title: indexTitle, 
-      description: indexDescription, 
-      url: `${config.site.url}/${urlPrefix}`, 
-      type: "website", 
-      siteName: config.site.title 
+    ogTags: {
+      title: indexTitle,
+      description: indexDescription,
+      url: `${config.site.url}/${urlPrefix}`,
+      type: "website",
+      siteName: config.site.title,
     },
-    jsonLd: { 
-      type: "CollectionPage", 
-      title: indexTitle, 
-      description: indexDescription, 
-      url: `${config.site.url}/${urlPrefix}`, 
-      numberOfItems: posts.length 
+    jsonLd: {
+      type: "CollectionPage",
+      title: indexTitle,
+      description: indexDescription,
+      url: `${config.site.url}/${urlPrefix}`,
+      numberOfItems: posts.length,
     },
     breadcrumbs: [
       { name: config.site.title, url: config.site.url },
@@ -329,7 +422,12 @@ async function buildCollectionIndex(
     output,
     markdownPage: {
       path: markdownPath,
-      content: buildCollectionIndexMarkdown(coll, urlPrefix, indexDescription, posts),
+      content: buildCollectionIndexMarkdown(
+        coll,
+        urlPrefix,
+        indexDescription,
+        posts,
+      ),
     },
   };
 }
@@ -342,16 +440,21 @@ async function buildPostPages(
   postLayout: string,
   assets: AssetManifest,
   year?: number,
-  hooks?: BuildHooks
+  hooks?: BuildHooks,
 ): Promise<void> {
   const buildPromises = posts.map(async (post, i) => {
     let { html, frontmatter } = post;
-    let title = (frontmatter.title as string) || post.slug;
 
-    const hookResult = await applyHooks(hooks, "post", post.slug, frontmatter, html);
+    const hookResult = await applyHooks(
+      hooks,
+      "post",
+      post.slug,
+      frontmatter,
+      html,
+    );
     frontmatter = hookResult.frontmatter;
     html = hookResult.html;
-    title = (frontmatter.title as string) || post.slug;
+    const title = (frontmatter.title as string) || post.slug;
     html = addSidenoteConnector(html);
     const safeTitle = escapeHtmlText(title);
 
@@ -373,15 +476,24 @@ async function buildPostPages(
 
     const commentsEnabled = config.isso.enabled && frontmatter.comment === true;
     const headLinkParts: string[] = [];
-    if (commentsEnabled || /<(?:now-playing-card|recent-tracks)\b/.test(html)) headLinkParts.push('<link rel="preconnect" href="https://api.gy.run" />');
-    if (prevPost) headLinkParts.push(`<link rel="prev" href="${postPath(urlPrefix, prevPost.slug)}" />`);
-    if (nextPost) headLinkParts.push(`<link rel="next" href="${postPath(urlPrefix, nextPost.slug)}" />`);
+    if (commentsEnabled || /<(?:now-playing-card|recent-tracks)\b/.test(html))
+      headLinkParts.push('<link rel="preconnect" href="https://api.gy.run" />');
+    if (prevPost)
+      headLinkParts.push(
+        `<link rel="prev" href="${postPath(urlPrefix, prevPost.slug)}" />`,
+      );
+    if (nextPost)
+      headLinkParts.push(
+        `<link rel="next" href="${postPath(urlPrefix, nextPost.slug)}" />`,
+      );
 
     const markdownPath = `${postPath(urlPrefix, post.slug)}.md`;
     const markdownLink = markdownAlternateLink(markdownPath);
     if (markdownLink) headLinkParts.push(markdownLink);
 
-    const postTagsHtml = coll.tags ? generatePostTagsHTML(post.tags, urlPrefix) : "";
+    const postTagsHtml = coll.tags
+      ? generatePostTagsHTML(post.tags, urlPrefix)
+      : "";
     const dateClass = formattedDate ? "" : " hidden";
     const plainText = html.replace(/<[^>]+>/g, "").replace(/\s+/g, "");
     const wordCount = `${plainText.length} 字`;
@@ -402,7 +514,9 @@ async function buildPostPages(
       tags: postTagsHtml,
       navigation: navHtml,
       actions,
-      comments: commentsEnabled ? generateIssoCommentsHTML(postPath(urlPrefix, post.slug), title) : "",
+      comments: commentsEnabled
+        ? generateIssoCommentsHTML(postPath(urlPrefix, post.slug), title)
+        : "",
     };
     const renderedContent = renderTemplate(postLayout, contentData);
 
@@ -416,7 +530,8 @@ async function buildPostPages(
       siteDescription: config.site.description,
     });
 
-    if (hasMathHtml(html)) headLinkParts.push(mathStylesheet(assets.katexStylesheetHref));
+    if (hasMathHtml(html))
+      headLinkParts.push(mathStylesheet(assets.katexStylesheetHref));
     const headLinks = headLinkParts.join("\n    ");
     const postTags = post.tags;
     const fullTitle = `${title} / ${config.site.title}`;
@@ -454,7 +569,10 @@ async function buildPostPages(
       breadcrumbs: [
         { name: config.site.title, url: config.site.url },
         { name: capitalize(coll.name), url: `${config.site.url}/${urlPrefix}` },
-        { name: title, url: `${config.site.url}${postPath(urlPrefix, post.slug)}` },
+        {
+          name: title,
+          url: `${config.site.url}${postPath(urlPrefix, post.slug)}`,
+        },
       ],
       year,
       headLinks,
@@ -463,7 +581,12 @@ async function buildPostPages(
     output = await applyAfterHooks(hooks, "post", post.slug, output);
     output = injectWebComponentScripts(output, assets);
 
-    const outputPath = join(config.dirs.dist, urlPrefix, post.slug, "index.html");
+    const outputPath = join(
+      config.dirs.dist,
+      urlPrefix,
+      post.slug,
+      "index.html",
+    );
     await ensureDir(dirname(outputPath));
     await writeFileContent(outputPath, output);
 
@@ -477,7 +600,7 @@ async function buildPostPages(
         AppError.fromError(result.reason, ErrorCode.BUILD_ERROR, {
           phase: "post-pages",
           collection: coll.name,
-        })
+        }),
       );
     }
   }
@@ -490,7 +613,7 @@ async function buildTagPages(
   baseLayout: string,
   tagsLayout: string,
   assets: AssetManifest,
-  year?: number
+  year?: number,
 ): Promise<CollectionMarkdownPage[]> {
   const tagIndex = buildTagIndex(posts);
   if (tagIndex.length === 0) return [];
@@ -499,71 +622,95 @@ async function buildTagPages(
   const markdownPages: CollectionMarkdownPage[] = [];
 
   for (const { name: tag, slug, count, posts: taggedPosts } of tagIndex) {
-    tagPromises.push((async () => {
-      const tagPath = joinUrlPath(urlPrefix, "tag", slug);
-      const markdownPath = `${tagPath}.md`;
-      const actions = renderPageActions({ pagePath: tagPath, markdownPath });
-      const postsListHtml = generatePostsListHTML(taggedPosts, urlPrefix, actions);
+    tagPromises.push(
+      (async () => {
+        const tagPath = joinUrlPath(urlPrefix, "tag", slug);
+        const markdownPath = `${tagPath}.md`;
+        const actions = renderPageActions({ pagePath: tagPath, markdownPath });
+        const postsListHtml = generatePostsListHTML(
+          taggedPosts,
+          urlPrefix,
+          actions,
+        );
 
-      const contentData = {
-        title: `Tag: #${escapeHtmlText(tag)}`,
-        actions: "",
-        tagsList: "",
-        postsList: buildCollectionEditorialHTML(postsListHtml, tagNavHtml),
-      };
-      const renderedContent = renderTemplate(tagsLayout, contentData);
+        const contentData = {
+          title: `Tag: #${escapeHtmlText(tag)}`,
+          actions: "",
+          tagsList: "",
+          postsList: buildCollectionEditorialHTML(postsListHtml, tagNavHtml),
+        };
+        const renderedContent = renderTemplate(tagsLayout, contentData);
 
-      const tagPageTitle = `#${tag} / ${config.site.title}`;
-      const tagDescription = buildMetaDescription({
-        title: `#${tag}`,
-        primary: `${capitalize(coll.name)} 里和 ${tag} 有关的记录。`,
-        fallbackText: config.site.description,
-        siteDescription: config.site.description,
-      });
+        const tagPageTitle = `#${tag} / ${config.site.title}`;
+        const tagDescription = buildMetaDescription({
+          title: `#${tag}`,
+          primary: `${capitalize(coll.name)} 里和 ${tag} 有关的记录。`,
+          fallbackText: config.site.description,
+          siteDescription: config.site.description,
+        });
 
-      let output = injectWebComponentScripts(renderPage(baseLayout, {
-        route: `/${urlPrefix}/tag/${slug}`,
-        title: tagPageTitle,
-        description: tagDescription,
-        content: renderedContent,
-        stylesheetHref: assets.stylesheetHref,
-        commentsStylesheetHref: assets.commentsStylesheetHref,
-        pagesStylesheetHref: assets.pagesStylesheetHref,
-        fontStylesheetHref: assets.fontStylesheetHref,
-        keywords: generateKeywords([tag]),
-        ogTags: {
-          title: tagPageTitle,
-          description: tagDescription,
-          url: `${config.site.url}/${urlPrefix}/tag/${slug}`,
-          type: "website",
-          siteName: config.site.title,
-          tags: [tag]
-        },
-        jsonLd: {
-          type: "CollectionPage",
-          title: tagPageTitle,
-          description: tagDescription,
-          url: `${config.site.url}/${urlPrefix}/tag/${slug}`,
-          numberOfItems: count
-        },
-        breadcrumbs: [
-          { name: config.site.title, url: config.site.url },
-          { name: capitalize(coll.name), url: `${config.site.url}/${urlPrefix}` },
-          { name: `#${tag}`, url: `${config.site.url}${tagPath}` },
-        ],
-        year,
-        headLinks: markdownAlternateLink(markdownPath),
-      }), assets);
+        const output = injectWebComponentScripts(
+          renderPage(baseLayout, {
+            route: `/${urlPrefix}/tag/${slug}`,
+            title: tagPageTitle,
+            description: tagDescription,
+            content: renderedContent,
+            stylesheetHref: assets.stylesheetHref,
+            commentsStylesheetHref: assets.commentsStylesheetHref,
+            pagesStylesheetHref: assets.pagesStylesheetHref,
+            fontStylesheetHref: assets.fontStylesheetHref,
+            keywords: generateKeywords([tag]),
+            ogTags: {
+              title: tagPageTitle,
+              description: tagDescription,
+              url: `${config.site.url}/${urlPrefix}/tag/${slug}`,
+              type: "website",
+              siteName: config.site.title,
+              tags: [tag],
+            },
+            jsonLd: {
+              type: "CollectionPage",
+              title: tagPageTitle,
+              description: tagDescription,
+              url: `${config.site.url}/${urlPrefix}/tag/${slug}`,
+              numberOfItems: count,
+            },
+            breadcrumbs: [
+              { name: config.site.title, url: config.site.url },
+              {
+                name: capitalize(coll.name),
+                url: `${config.site.url}/${urlPrefix}`,
+              },
+              { name: `#${tag}`, url: `${config.site.url}${tagPath}` },
+            ],
+            year,
+            headLinks: markdownAlternateLink(markdownPath),
+          }),
+          assets,
+        );
 
-      const outputPath = join(config.dirs.dist, urlPrefix, "tag", slug, "index.html");
-      await ensureDir(dirname(outputPath));
-      await writeFileContent(outputPath, output);
-      markdownPages.push({
-        path: markdownPath,
-        content: buildTagMarkdown(coll, urlPrefix, tag, tagDescription, taggedPosts),
-      });
-      console.log(`✓ Built /${urlPrefix}/tag/${slug}`);
-    })());
+        const outputPath = join(
+          config.dirs.dist,
+          urlPrefix,
+          "tag",
+          slug,
+          "index.html",
+        );
+        await ensureDir(dirname(outputPath));
+        await writeFileContent(outputPath, output);
+        markdownPages.push({
+          path: markdownPath,
+          content: buildTagMarkdown(
+            coll,
+            urlPrefix,
+            tag,
+            tagDescription,
+            taggedPosts,
+          ),
+        });
+        console.log(`✓ Built /${urlPrefix}/tag/${slug}`);
+      })(),
+    );
   }
 
   await Promise.all(tagPromises);
@@ -574,7 +721,10 @@ async function buildTagPages(
 
   const contentData = {
     title: "All Tags",
-    actions: renderPageActions({ pagePath: `/${urlPrefix}/tag`, markdownPath: tagsIndexMarkdownPath }),
+    actions: renderPageActions({
+      pagePath: `/${urlPrefix}/tag`,
+      markdownPath: tagsIndexMarkdownPath,
+    }),
     tagsList: "",
     postsList: `<div class="ui-editorial"><aside class="ui-editorial-aside collection-summary-aside" aria-label="Tag summary"><p>共 ${uniqueTagCount} 个标签，${posts.length} 篇文章</p></aside><div class="ui-editorial-main collection-main"><div class="tags-cloud">${tagsCloudHtml}</div></div></div>`,
   };
@@ -588,44 +738,53 @@ async function buildTagPages(
     siteDescription: config.site.description,
   });
 
-  let output = injectWebComponentScripts(renderPage(baseLayout, {
-    route: `/${urlPrefix}/tag`,
-    title: tagsIndexTitle,
-    description: tagsIndexDescription,
-    content: renderedContent,
-    stylesheetHref: assets.stylesheetHref,
-    commentsStylesheetHref: assets.commentsStylesheetHref,
-    pagesStylesheetHref: assets.pagesStylesheetHref,
-    fontStylesheetHref: assets.fontStylesheetHref,
-    ogTags: {
+  const output = injectWebComponentScripts(
+    renderPage(baseLayout, {
+      route: `/${urlPrefix}/tag`,
       title: tagsIndexTitle,
       description: tagsIndexDescription,
-      url: `${config.site.url}/${urlPrefix}/tag`,
-      type: "website",
-      siteName: config.site.title
-    },
-    jsonLd: {
-      type: "CollectionPage",
-      title: tagsIndexTitle,
-      description: tagsIndexDescription,
-      url: `${config.site.url}/${urlPrefix}/tag`,
-      numberOfItems: uniqueTagCount
-    },
-    breadcrumbs: [
-      { name: config.site.title, url: config.site.url },
-      { name: capitalize(coll.name), url: `${config.site.url}/${urlPrefix}` },
-      { name: "Tags", url: `${config.site.url}/${urlPrefix}/tag` },
-    ],
-    year,
-    headLinks: markdownAlternateLink(tagsIndexMarkdownPath),
-  }), assets);
+      content: renderedContent,
+      stylesheetHref: assets.stylesheetHref,
+      commentsStylesheetHref: assets.commentsStylesheetHref,
+      pagesStylesheetHref: assets.pagesStylesheetHref,
+      fontStylesheetHref: assets.fontStylesheetHref,
+      ogTags: {
+        title: tagsIndexTitle,
+        description: tagsIndexDescription,
+        url: `${config.site.url}/${urlPrefix}/tag`,
+        type: "website",
+        siteName: config.site.title,
+      },
+      jsonLd: {
+        type: "CollectionPage",
+        title: tagsIndexTitle,
+        description: tagsIndexDescription,
+        url: `${config.site.url}/${urlPrefix}/tag`,
+        numberOfItems: uniqueTagCount,
+      },
+      breadcrumbs: [
+        { name: config.site.title, url: config.site.url },
+        { name: capitalize(coll.name), url: `${config.site.url}/${urlPrefix}` },
+        { name: "Tags", url: `${config.site.url}/${urlPrefix}/tag` },
+      ],
+      year,
+      headLinks: markdownAlternateLink(tagsIndexMarkdownPath),
+    }),
+    assets,
+  );
 
   const outputPath = join(config.dirs.dist, urlPrefix, "tag", "index.html");
   await ensureDir(dirname(outputPath));
   await writeFileContent(outputPath, output);
   markdownPages.push({
     path: tagsIndexMarkdownPath,
-    content: buildTagsIndexMarkdown(coll, urlPrefix, tagsIndexDescription, posts, tagIndex),
+    content: buildTagsIndexMarkdown(
+      coll,
+      urlPrefix,
+      tagsIndexDescription,
+      posts,
+      tagIndex,
+    ),
   });
   console.log(`✓ Built /${urlPrefix}/tag -> ${outputPath}`);
   return markdownPages;
@@ -637,7 +796,7 @@ export async function buildCollection(
   layoutsMap: Record<string, string>,
   assets: AssetManifest,
   year?: number,
-  hooks?: BuildHooks
+  hooks?: BuildHooks,
 ): Promise<CollectionOutput> {
   const defaults = getCollectionDefaults(coll);
   const { srcDir, urlPrefix } = defaults;
@@ -649,7 +808,15 @@ export async function buildCollection(
   const markdownPages: CollectionMarkdownPage[] = [];
 
   if (indexLayout) {
-    const { output, markdownPage } = await buildCollectionIndex(posts, coll, urlPrefix, baseLayout, indexLayout, assets, year);
+    const { output, markdownPage } = await buildCollectionIndex(
+      posts,
+      coll,
+      urlPrefix,
+      baseLayout,
+      indexLayout,
+      assets,
+      year,
+    );
     const outputPath = join(config.dirs.dist, urlPrefix, "index.html");
     await ensureDir(dirname(outputPath));
     await writeFileContent(outputPath, output);
@@ -658,18 +825,37 @@ export async function buildCollection(
   }
 
   if (postLayout) {
-    await buildPostPages(posts, coll, urlPrefix, baseLayout, postLayout, assets, year, hooks);
+    await buildPostPages(
+      posts,
+      coll,
+      urlPrefix,
+      baseLayout,
+      postLayout,
+      assets,
+      year,
+      hooks,
+    );
   }
 
   if (coll.tags && tagsLayout) {
-    markdownPages.push(...await buildTagPages(posts, coll, urlPrefix, baseLayout, tagsLayout, assets, year));
+    markdownPages.push(
+      ...(await buildTagPages(
+        posts,
+        coll,
+        urlPrefix,
+        baseLayout,
+        tagsLayout,
+        assets,
+        year,
+      )),
+    );
   }
 
   return {
     name: coll.name,
     urlPrefix,
     srcDir,
-    items: posts.map(p => ({
+    items: posts.map((p) => ({
       slug: p.slug,
       title: p.title,
       date: p.date,
@@ -678,7 +864,7 @@ export async function buildCollection(
       summary: p.summary,
       tags: p.tags,
     })),
-    renderedItems: posts.map(p => ({
+    renderedItems: posts.map((p) => ({
       slug: p.slug,
       html: p.html,
     })),

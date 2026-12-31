@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist.staging*/
+dist.previous*/
+dist-build/
+.build-cache/
+dist.staging/
+bun.lock
+package-lock.json
+docs/
+content/
+public/
+tests/
+components/pages/vps/flags.json
+components/pages/vps/map.json

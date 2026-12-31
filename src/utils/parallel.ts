@@ -12,7 +12,10 @@ export async function mapLimit<T, R>(
 ): Promise<R[]> {
   if (items.length === 0) return [];
   const results = new Array<R>(items.length);
-  const concurrency = Math.max(1, Math.min(items.length, Math.floor(limit) || 1));
+  const concurrency = Math.max(
+    1,
+    Math.min(items.length, Math.floor(limit) || 1),
+  );
   if (concurrency === 1) {
     for (let index = 0; index < items.length; index++) {
       results[index] = await run(items[index], index);
@@ -45,6 +48,7 @@ export function defaultConcurrency(maximum = 16): number {
 
 export function cpuConcurrency(maximum = 8): number {
   const configured = Number(process.env.BUILD_WORKERS);
-  if (Number.isInteger(configured) && configured > 0) return Math.min(configured, maximum);
+  if (Number.isInteger(configured) && configured > 0)
+    return Math.min(configured, maximum);
   return Math.max(1, Math.min(maximum, availableParallelism()));
 }
